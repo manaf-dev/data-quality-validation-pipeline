@@ -4,8 +4,8 @@ This module coordinates the execution of all pipeline stages and manages
 the end-to-end data processing workflow.
 """
 
-from .profiler import DataProfiler
-from .utils import Config, setup_logging
+from src.pipeline.profiler import DataProfiler
+from src.pipeline.utils import Config, load_dataframe, save_report, setup_logging
 
 
 class DataPipeline:
@@ -31,3 +31,26 @@ class DataPipeline:
 
         # Initialize other pipeline stages
         self.profiler = DataProfiler(self.config)
+
+        # Shared storage for intermediate results
+        self.orginal_df = None
+
+
+if __name__ == "__main__":
+    pipeline = DataPipeline()
+    pipeline.logger.info("Starting data pipeline")
+    pipeline.logger.info("Loading data")
+
+    pipeline.orginal_df = load_dataframe("data/raw/customers_raw.csv")
+    pipeline.logger.info(
+        f"Loaded {len(pipeline.orginal_df)} rows, {len(pipeline.orginal_df.columns)} columns"
+    )
+
+    pipeline.logger.info("Running data profiling")
+    pipeline.profiler.profile(pipeline.orginal_df)
+    pipeline.logger.info("Data profiling complete")
+    pipeline.logger.info("generate profile report...")
+    report = pipeline.profiler.generate_report()
+    report_path = "reports/data_quality_report.txt"
+    save_report(report, report_path)
+    pipeline.logger.info(f"Report saved to {report_path}")
