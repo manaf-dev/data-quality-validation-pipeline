@@ -1,6 +1,6 @@
 """Shared helpers for profiling analyzers."""
 
-from __future__ import annotations
+
 
 import re
 from datetime import datetime

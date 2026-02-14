@@ -1,6 +1,6 @@
 """Issue compilation and severity summarization."""
 
-from __future__ import annotations
+
 
 from typing import Any, Dict, List
 
