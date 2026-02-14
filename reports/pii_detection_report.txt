@@ -1,0 +1,28 @@
+PII DETECTION REPORT
+======================
+
+Generated: 2026-02-14 20:08:20
+Total rows: 10
+
+RISK ASSESSMENT:
+- HIGH: Names (first_name, last_name), Emails, Phone numbers, Addresses, Dates of birth
+- MEDIUM: Income (financial sensitivity)
+
+DETECTED PII:
+- Emails found: 10 (100.0%)
+- Phone numbers found: 10 (100.0%)
+- Addresses found: 9 (90.0%)
+- Dates of birth found: 9 (90.0%)
+
+EXPOSURE RISK:
+- Phish customers (have emails)
+- Spoof identities (have names + DOB + address)
+- Social engineer (have phone numbers)
+
+Rows with any exposed PII: 10 (100.0%)
+Example exposed rows:
+- row=0 customer_id=1 pii_fields=5
+- row=1 customer_id=2 pii_fields=5
+- row=2 customer_id=3 pii_fields=5
+
+MITIGATION: Mask all PII before sharing with analytics teams
