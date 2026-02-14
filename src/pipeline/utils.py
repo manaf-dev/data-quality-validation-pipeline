@@ -11,6 +11,7 @@ import os
 from datetime import datetime
 from typing import Any, Dict, Optional
 
+import pandas as pd
 import yaml
 
 
@@ -139,3 +140,68 @@ def setup_logging(
         logger.info(f"Logging to file: {log_file}")
 
     return logger
+
+
+def get_timestamp() -> str:
+    """Get current timestamp in standard format.
+
+    Returns:
+        Timestamp string in format YYYY-MM-DD HH:MM:SS
+    """
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def load_dataframe(filepath: str) -> pd.DataFrame:
+    """Load DataFrame from CSV with proper error handling.
+
+    Args:
+        filepath: Input file path
+
+    Returns:
+        Loaded DataFrame
+
+    Raises:
+        FileNotFoundError: If file doesn't exist
+        pd.errors.ParserError: If file is malformed
+    """
+    if not os.path.exists(filepath):
+        raise FileNotFoundError(f"Input file not found: {filepath}")
+
+    try:
+        df = pd.read_csv(filepath)
+        logging.info(
+            f"Loaded data from {filepath} ({len(df)} rows, {len(df.columns)} columns)"
+        )
+
+        return df
+
+    except Exception as e:
+        logging.error(f"Failed to load DataFrame from {filepath}: {str(e)}")
+        raise
+
+
+def save_report(content: str, filepath: str) -> None:
+    """Save text report to file.
+
+    Args:
+        content: Report content
+        filepath: Output file path
+
+    Raises:
+        IOError: If save fails
+    """
+    try:
+        # Ensure output directory exists
+        output_dir = os.path.dirname(filepath)
+        if output_dir:
+            os.makedirs(output_dir, exist_ok=True)
+
+        # Save report
+        with open(filepath, "w") as f:
+            f.write(content)
+
+        logging.info(f"Saved report to {filepath}")
+
+    except Exception as e:
+        logging.error(f"Failed to save report to {filepath}: {str(e)}")
+        raise IOError(f"Failed to save report: {str(e)}")
