@@ -8,7 +8,8 @@ This module provides shared utilities used across the pipeline including:
 
 import logging
 import os
-from typing import Any, Dict
+from datetime import datetime
+from typing import Any, Dict, Optional
 
 import yaml
 
@@ -82,3 +83,59 @@ class Config:
             Dictionary mapping column names to their schema definitions
         """
         return self.get("schema", {})
+
+
+def setup_logging(
+    log_level: str = "INFO", log_file: Optional[str] = None, console: bool = True
+) -> logging.Logger:
+    """Configure logging for the pipeline.
+
+    Args:
+        log_level: Logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
+        log_file: Optional log file path
+        console: Whether to log to console
+
+    Returns:
+        Configured logger instance
+    """
+    # Create logs directory if needed
+    if log_file:
+        log_dir = os.path.dirname(log_file)
+        if log_dir:
+            os.makedirs(log_dir, exist_ok=True)
+
+    # Configure root logger
+    logger = logging.getLogger("pii_pipeline")
+    logger.setLevel(getattr(logging, log_level.upper()))
+
+    # Clear any existing handlers
+    logger.handlers.clear()
+
+    # Create formatter
+    formatter = logging.Formatter(
+        "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+
+    # Add console handler
+    if console:
+        console_handler = logging.StreamHandler()
+        console_handler.setLevel(getattr(logging, log_level.upper()))
+        console_handler.setFormatter(formatter)
+        logger.addHandler(console_handler)
+
+    # Add file handler
+    if log_file:
+        # Replace {timestamp} placeholder
+        if "{timestamp}" in log_file:
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            log_file = log_file.replace("{timestamp}", timestamp)
+
+        file_handler = logging.FileHandler(log_file)
+        file_handler.setLevel(logging.DEBUG)  # Always DEBUG for file
+        file_handler.setFormatter(formatter)
+        logger.addHandler(file_handler)
+
+        logger.info(f"Logging to file: {log_file}")
+
+    return logger
