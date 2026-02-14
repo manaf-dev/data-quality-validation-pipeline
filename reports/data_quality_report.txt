@@ -1,0 +1,97 @@
+DATA QUALITY PROFILE REPORT
+===========================
+
+Generated: 2026-02-14 19:41:05
+Total rows: 10
+Total columns: 10
+
+COMPLETENESS:
+- account_status: 90.0% (1 missing)
+- address: 90.0% (1 missing)
+- created_date: 90.0% (1 missing)
+- customer_id: 100.0% (0 missing)
+- date_of_birth: 100.0% (0 missing)
+- email: 100.0% (0 missing)
+- first_name: 90.0% (1 missing)
+- income: 90.0% (1 missing)
+- last_name: 90.0% (1 missing)
+- phone: 100.0% (0 missing)
+
+DATA TYPES:
+- account_status: STRING ✓
+- address: STRING ✓
+- created_date: STRING X (should be DATE)
+- customer_id: INT ✓
+- date_of_birth: STRING X (should be DATE)
+- email: STRING ✓
+- first_name: STRING ✓
+- income: STRING X (should be FLOAT)
+- last_name: STRING ✓
+- phone: STRING ✓
+
+QUALITY ISSUES:
+1. Missing values in first_name: 1 rows missing first_name
+   Examples: ['row=2 customer_id=3 value=nan']
+   Estimated impact: 1 rows have missing first_name = 10.0% incomplete
+2. Missing values in last_name: 1 rows missing last_name
+   Examples: ['row=4 customer_id=5 value=nan']
+   Estimated impact: 1 rows have missing last_name = 10.0% incomplete
+3. Missing values in address: 1 rows missing address
+   Examples: ['row=8 customer_id=9 value=nan']
+   Estimated impact: 1 rows have missing address = 10.0% incomplete
+4. Missing values in income: 1 rows missing income
+   Examples: ['row=2 customer_id=3 value=nan']
+   Estimated impact: 1 rows have missing income = 10.0% incomplete
+5. Missing values in account_status: 1 rows missing account_status
+   Examples: ['row=3 customer_id=4 value=nan']
+   Estimated impact: 1 rows have missing account_status = 10.0% incomplete
+6. Missing values in created_date: 1 rows missing created_date
+   Examples: ['row=1 customer_id=2 value=nan']
+   Estimated impact: 1 rows have missing created_date = 10.0% incomplete
+7. Data type mismatch in date_of_birth: Detected string, expected date
+   Examples: ['row=0 customer_id=1 value=1985-03-15', 'row=1 customer_id=2 value= 1990-07-22', 'row=2 customer_id=3 value=1988-11-08']
+   Estimated impact: All rows in date_of_birth may require conversion/normalization
+8. Data type mismatch in income: Detected string, expected float
+   Examples: ['row=0 customer_id=1 value=75000', 'row=1 customer_id=2 value= active', 'row=2 customer_id=3 value=nan']
+   Estimated impact: All rows in income may require conversion/normalization
+9. Data type mismatch in created_date: Detected string, expected date
+   Examples: ['row=0 customer_id=1 value= 2024-01-10', 'row=1 customer_id=2 value=nan', 'row=2 customer_id=3 value= 2024-01-12']
+   Estimated impact: All rows in created_date may require conversion/normalization
+10. Multiple formats in phone: Formats found: (XXX) XXX-XXXX (1), XXX-XXX-XXXX (7), XXX.XXX.XXXX (1), XXXXXXXXXX (1)
+   Examples: ['(XXX) XXX-XXXX: (555) 234-5678', 'XXX-XXX-XXXX: 555-123-4567', 'XXX.XXX.XXXX: 555.789.0123']
+   Estimated impact: phone requires normalization before downstream use
+11. Multiple formats in date_of_birth: Formats found: INVALID (1), YYYY-MM-DD (8), YYYY/MM/DD (1)
+   Examples: ['INVALID: invalid_date', 'YYYY-MM-DD: 1985-03-15', 'YYYY/MM/DD: 1975/05/10']
+   Estimated impact: date_of_birth requires normalization before downstream use
+12. Multiple formats in created_date: Formats found: INVALID (1), MM/DD/YYYY (1), YYYY-MM-DD (7)
+   Examples: ['INVALID: invalid_date', 'MM/DD/YYYY: 01/15/2024', 'YYYY-MM-DD: 2024-01-10']
+   Estimated impact: created_date requires normalization before downstream use
+13. Invalid values in created_date: Detected 2+ invalid values in created_date
+   Examples: ['row=1 customer_id=2 value=nan reason=Invalid date', 'row=9 customer_id=10 value= invalid_date reason=Invalid date']
+   Estimated impact: At least 2 rows fail business rules for created_date
+14. Invalid values in address: Detected 2+ invalid values in address
+   Examples: ['row=1 customer_id=2 value= 95000 reason=Length must be between 10 and 200', 'row=8 customer_id=9 value=nan reason=Missing value']
+   Estimated impact: At least 2 rows fail business rules for address
+15. Invalid values in income: Detected 2+ invalid values in income
+   Examples: ['row=1 customer_id=2 value= active reason=Income must be numeric', 'row=2 customer_id=3 value=nan reason=Income must be numeric']
+   Estimated impact: At least 2 rows fail business rules for income
+16. Invalid values in account_status: Detected 2+ invalid values in account_status
+   Examples: ['row=1 customer_id=2 value= 2024-01-11 reason=Value not in configured account_status set', 'row=3 customer_id=4 value=nan reason=Missing value']
+   Estimated impact: At least 2 rows fail business rules for account_status
+17. Invalid values in first_name: Detected 1+ invalid values in first_name
+   Examples: ['row=2 customer_id=3 value=nan reason=Missing value']
+   Estimated impact: At least 1 rows fail business rules for first_name
+18. Invalid values in last_name: Detected 1+ invalid values in last_name
+   Examples: ['row=4 customer_id=5 value=nan reason=Missing value']
+   Estimated impact: At least 1 rows fail business rules for last_name
+19. Invalid values in date_of_birth: Detected 1+ invalid values in date_of_birth
+   Examples: ['row=5 customer_id=6 value= invalid_date reason=Invalid date']
+   Estimated impact: At least 1 rows fail business rules for date_of_birth
+20. Invalid account_status categories: Unexpected values: ['2024-01-11']
+   Examples: ["unexpected=['2024-01-11']"]
+   Estimated impact: Rows with invalid account_status may be excluded from business logic
+
+SEVERITY:
+- Critical (blocks processing): 0
+- High (data incorrect): 9
+- Medium (needs cleaning): 11
