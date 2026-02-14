@@ -5,6 +5,7 @@ the end-to-end data processing workflow.
 """
 
 from src.pipeline.profiler import DataProfiler
+from src.pipeline.pii_detector import PIIDetector
 from src.pipeline.utils import Config, load_dataframe, save_report, setup_logging
 
 
@@ -31,6 +32,7 @@ class DataPipeline:
 
         # Initialize other pipeline stages
         self.profiler = DataProfiler(self.config)
+        self.pii_detector = PIIDetector(self.config)
 
         # Shared storage for intermediate results
         self.orginal_df = None
@@ -54,3 +56,11 @@ if __name__ == "__main__":
     report_path = "reports/data_quality_report.txt"
     save_report(report, report_path)
     pipeline.logger.info(f"Report saved to {report_path}")
+
+    pipeline.logger.info("Running PII detection")
+    pipeline.pii_detector.detect(pipeline.orginal_df)
+    pipeline.logger.info("PII detection complete")
+    pii_report = pipeline.pii_detector.generate_report()
+    pii_report_path = "reports/pii_detection_report.txt"
+    save_report(pii_report, pii_report_path)
+    pipeline.logger.info(f"PII report saved to {pii_report_path}")
