@@ -85,6 +85,12 @@ class Config:
         """
         return self.get("schema", {})
 
+    def as_dict(self) -> Dict[str, Any]:
+        """Return full loaded configuration dictionary."""
+        if self._config is None:
+            raise RuntimeError("Configuration not loaded. Call load() first.")
+        return self._config
+
 
 def setup_logging(
     log_level: str = "INFO", log_file: Optional[str] = None, console: bool = True
@@ -205,3 +211,18 @@ def save_report(content: str, filepath: str) -> None:
     except Exception as e:
         logging.error(f"Failed to save report to {filepath}: {str(e)}")
         raise IOError(f"Failed to save report: {str(e)}")
+
+
+def save_dataframe(df: pd.DataFrame, filepath: str) -> None:
+    """Save DataFrame to CSV with output directory creation and logging."""
+    try:
+        output_dir = os.path.dirname(filepath)
+        if output_dir:
+            os.makedirs(output_dir, exist_ok=True)
+
+        df.to_csv(filepath, index=False)
+        logging.info(f"Saved dataframe to {filepath} ({len(df)} rows)")
+
+    except Exception as e:
+        logging.error(f"Failed to save dataframe to {filepath}: {str(e)}")
+        raise IOError(f"Failed to save dataframe: {str(e)}")
