@@ -67,7 +67,12 @@ class DataPipeline:
 
         report_paths = {
             "data_quality": os.path.join(reports_output_dir, "data_quality_report.txt"),
-            "validation": os.path.join(reports_output_dir, "validation_results.txt"),
+            "validation_raw": os.path.join(
+                reports_output_dir, "validation_results_raw.txt"
+            ),
+            "validation_cleaned": os.path.join(
+                reports_output_dir, "validation_results_cleaned.txt"
+            ),
             "pii": os.path.join(reports_output_dir, "pii_detection_report.txt"),
             "cleaning": os.path.join(reports_output_dir, "cleaning_log.txt"),
             "masked_sample": os.path.join(reports_output_dir, "masked_sample.txt"),
@@ -129,7 +134,10 @@ class DataPipeline:
             self.logger.info("Stage VALIDATE: validating raw data")
             pre_validation_results = self.validator.validate(raw_df)
             if not dry_run:
-                save_report(self.validator.generate_report(), report_paths["validation"])
+                save_report(
+                    self.validator.generate_report(),
+                    report_paths["validation_raw"],
+                )
             stage_results.append(
                 {
                     "name": "VALIDATE",
@@ -178,7 +186,10 @@ class DataPipeline:
                     post_validation=cleaned_validation_results,
                 )
                 save_report(cleaning_log, report_paths["cleaning"])
-                save_report(self.validator.generate_report(), report_paths["validation"])
+                save_report(
+                    self.validator.generate_report(),
+                    report_paths["validation_cleaned"],
+                )
             stage_results.append(
                 {
                     "name": "REVALIDATE",
@@ -241,7 +252,8 @@ class DataPipeline:
                             f"{cleaned_path}",
                             f"{masked_path}",
                             report_paths["data_quality"],
-                            report_paths["validation"],
+                            report_paths["validation_raw"],
+                            report_paths["validation_cleaned"],
                             report_paths["pii"],
                             report_paths["cleaning"],
                             report_paths["masked_sample"],

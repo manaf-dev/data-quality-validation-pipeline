@@ -1,32 +1,41 @@
 PIPELINE EXECUTION REPORT
 =========================
-Timestamp: 2026-02-15 09:17:27
+Timestamp: 2026-02-15 11:23:04
 
 Stage 1: LOAD
 ✓ Loaded data/raw/customers_raw.csv
 - 10 rows, 10 columns
 
-Stage 2: CLEAN
+Stage 2: PROFILE
+✓ Profiled raw data quality
+
+Stage 3: DETECT PII
+✓ PII patterns identified
+- 10 email addresses
+- 10 phone numbers
+- 9 addresses
+- 9 dates of birth
+
+Stage 4: VALIDATE
+✗ Validation failed
+- customer_id: 10/10 unique
+- first_name: 0/10 non-null
+- email: 2/10 valid format
+
+Stage 5: CLEAN
 ✓ Cleaned and normalized raw dataset
 - Normalized phone formats (3 rows)
 - Normalized date formats (2 rows)
 - Fixed capitalization (1 rows)
 - Filled missing values (6 rows)
 
-Stage 3: VALIDATE
-✓ Passed schema validation
+Stage 6: REVALIDATE
+✓ Passed schema validation after cleaning
 - customer_id: 8/8 unique
 - first_name: 8/8 non-null
 - email: 8/8 valid format
 
-Stage 4: DETECT PII
-✓ PII patterns identified
-- 8 email addresses
-- 8 phone numbers
-- 8 addresses
-- 8 dates of birth
-
-Stage 5: MASK
+Stage 7: MASK
 ✓ Masked all configured PII fields
 - Names: masked
 - Emails: masked
@@ -34,12 +43,13 @@ Stage 5: MASK
 - Addresses: masked
 - DOBs: masked
 
-Stage 6: SAVE
+Stage 8: SAVE
 ✓ Saved datasets and reports
 - data/cleaned/customers_cleaned.csv
 - data/cleaned/customers_masked.csv
 - reports/data_quality_report.txt
-- reports/validation_results.txt
+- reports/validation_results_raw.txt
+- reports/validation_results_cleaned.txt
 - reports/pii_detection_report.txt
 - reports/cleaning_log.txt
 - reports/masked_sample.txt

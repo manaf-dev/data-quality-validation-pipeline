@@ -42,15 +42,20 @@ def validate_type(
         return
 
     actual_dtype = str(df[column].dtype)
+    actual_dtype_lower = actual_dtype.lower()
     type_valid = False
-    if expected_type == "int" and ("int" in actual_dtype or "Int" in actual_dtype):
+    if expected_type == "int" and "int" in actual_dtype_lower:
         type_valid = True
     elif expected_type == "float" and (
-        "float" in actual_dtype or "int" in actual_dtype or "Int" in actual_dtype
+        "float" in actual_dtype_lower
+        or "int" in actual_dtype_lower
+        or "int64" in actual_dtype_lower
     ):
         type_valid = True
     elif expected_type == "string" and (
-        "object" in actual_dtype or "string" in actual_dtype or actual_dtype == "str"
+        "object" in actual_dtype_lower
+        or "string" in actual_dtype_lower
+        or actual_dtype_lower == "str"
     ):
         type_valid = True
     elif expected_type == "date":
@@ -70,6 +75,7 @@ def validate_type(
             check_name,
             column,
             f"Type mismatch: expected {expected_type}, got {actual_dtype}",
+            failed_rows=df.index.tolist(),
         )
 
 
@@ -102,7 +108,7 @@ def validate_nullability(
             check_name,
             column,
             f"{null_count} null values found (should be non-null)",
-            failed_rows=null_rows[:10],
+            failed_rows=null_rows,
             examples=["NULL"] * min(null_count, 3),
         )
 
@@ -130,7 +136,7 @@ def validate_uniqueness(
             check_name,
             column,
             f"{dup_count} duplicate values found (should be unique)",
-            failed_rows=duplicates.index.tolist()[:10],
+            failed_rows=duplicates.index.tolist(),
             examples=dup_values[:3],
         )
 
@@ -160,7 +166,7 @@ def validate_range(
                 check_name,
                 column,
                 f"{len(below_min)} values below minimum ({min_value})",
-                failed_rows=below_min.index.tolist()[:10],
+                failed_rows=below_min.index.tolist(),
                 examples=below_min[column].head(3).tolist(),
             )
 
@@ -175,7 +181,7 @@ def validate_range(
                 check_name,
                 column,
                 f"{len(above_max)} values above maximum ({max_value})",
-                failed_rows=above_max.index.tolist()[:10],
+                failed_rows=above_max.index.tolist(),
                 examples=above_max[column].head(3).tolist(),
             )
 
@@ -225,7 +231,7 @@ def validate_pattern(
             check_name,
             column,
             f"{len(invalid)} values do not match pattern: {pattern}",
-            failed_rows=invalid.index.tolist()[:10],
+            failed_rows=invalid.index.tolist(),
             examples=invalid.head(3).tolist(),
         )
 
@@ -266,7 +272,7 @@ def validate_allowed_values(
             check_name,
             column,
             f"{len(invalid)} values not in allowed set {allowed_values}",
-            failed_rows=invalid.index.tolist()[:10],
+            failed_rows=invalid.index.tolist(),
             examples=invalid[column].astype(str).unique().tolist()[:3],
         )
 
@@ -307,7 +313,7 @@ def validate_string_length(
                 check_name,
                 column,
                 f"{len(too_short)} values shorter than {min_length} characters",
-                failed_rows=too_short.index.tolist()[:10],
+                failed_rows=too_short.index.tolist(),
                 examples=too_short.head(3).tolist(),
             )
 
@@ -324,7 +330,7 @@ def validate_string_length(
                 check_name,
                 column,
                 f"{len(too_long)} values longer than {max_length} characters",
-                failed_rows=too_long.index.tolist()[:10],
+                failed_rows=too_long.index.tolist(),
                 examples=too_long.head(3).tolist(),
             )
 
@@ -376,7 +382,7 @@ def validate_date(
             check_name,
             column,
             f"{len(invalid_dates)} invalid dates (expected format: {expected_format})",
-            failed_rows=invalid_indices[:10],
+            failed_rows=invalid_indices,
             examples=invalid_dates[:3],
         )
 
