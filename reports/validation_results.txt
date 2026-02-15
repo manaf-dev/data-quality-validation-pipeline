@@ -1,7 +1,7 @@
 VALIDATION RESULTS
 ==================
 
-Generated: 2026-02-14 22:10:18
+Generated: 2026-02-15 09:06:47
 Total rows: 10
 PASS: 0 rows passed all checks
 FAIL: 10 rows failed
@@ -9,12 +9,10 @@ FAIL: 10 rows failed
 FAILURES BY COLUMN:
 -------------------
 account_status:
-- Row N/A: 'N/A' (Type mismatch: expected string, got str)
 - Row 4: 'nan' (1 null values found (should be non-null))
 - Row 2: ' 2024-01-11' (1 values not in allowed set ['active', 'inactive', 'suspended'])
 
 address:
-- Row N/A: 'N/A' (Type mismatch: expected string, got str)
 - Row 9: 'nan' (1 null values found (should be non-null))
 - Row 2: ' 95000' (1 values shorter than 10 characters)
 
@@ -28,7 +26,6 @@ date_of_birth:
 - Row 6: ' invalid_date' (2 invalid dates (expected format: %Y-%m-%d))
 
 email:
-- Row N/A: 'N/A' (Type mismatch: expected string, got str)
 - Row 1: ' john.doe@gmail.com' (8 values do not match pattern: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$)
 - Row 3: ' bob.johnson@email.com' (8 values do not match pattern: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$)
 - Row 5: ' robert.wilson@yahoo.com' (8 values do not match pattern: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$)
@@ -39,7 +36,6 @@ email:
 - Row 10: ' jennifer.taylor@company.net' (8 values do not match pattern: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$)
 
 first_name:
-- Row N/A: 'N/A' (Type mismatch: expected string, got str)
 - Row 3: 'nan' (1 null values found (should be non-null))
 - Row 1: ' John' (9 values do not match pattern: ^[A-Za-z]+$)
 - Row 2: ' Jane' (9 values do not match pattern: ^[A-Za-z]+$)
@@ -56,7 +52,6 @@ income:
 - Row 3: 'nan' (1 null values found (should be non-null))
 
 last_name:
-- Row N/A: 'N/A' (Type mismatch: expected string, got str)
 - Row 5: 'nan' (1 null values found (should be non-null))
 - Row 1: ' Doe' (9 values do not match pattern: ^[A-Za-z]+$)
 - Row 2: ' Smith' (9 values do not match pattern: ^[A-Za-z]+$)
@@ -67,6 +62,3 @@ last_name:
 - Row 8: ' wilson' (9 values do not match pattern: ^[A-Za-z]+$)
 - Row 9: ' Moore' (9 values do not match pattern: ^[A-Za-z]+$)
 - Row 10: ' Taylor' (9 values do not match pattern: ^[A-Za-z]+$)
-
-phone:
-- Row N/A: 'N/A' (Type mismatch: expected string, got str)
