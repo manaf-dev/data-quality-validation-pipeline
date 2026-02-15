@@ -1,7 +1,7 @@
 DATA QUALITY PROFILE REPORT
 ===========================
 
-Generated: 2026-02-15 09:06:47
+Generated: 2026-02-15 09:17:27
 Total rows: 10
 Total columns: 10
 
