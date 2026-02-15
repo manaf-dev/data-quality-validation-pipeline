@@ -1,9 +1,12 @@
-"""Validation helper functions inspired by Great Expectations-style checks."""
+"""Pandera-based validation helpers."""
 
+import re
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 import pandas as pd
+import pandera.pandas as pa
+from pandera.pandas import Check, Column, DataFrameSchema
 
 
 def normalize_dataframe(df: pd.DataFrame) -> pd.DataFrame:
@@ -30,473 +33,501 @@ def initialize_validation_results() -> Dict[str, Any]:
     }
 
 
-def validate_type(
-    df: pd.DataFrame,
-    column: str,
-    col_schema: Dict[str, Any],
-    results: Dict[str, Any],
-) -> None:
-    """Validate that a column's dtype is compatible with schema type."""
-    expected_type = col_schema.get("type")
-    if not expected_type:
-        return
-
-    actual_dtype = str(df[column].dtype)
-    actual_dtype_lower = actual_dtype.lower()
-    type_valid = False
-    if expected_type == "int" and "int" in actual_dtype_lower:
-        type_valid = True
-    elif expected_type == "float" and (
-        "float" in actual_dtype_lower
-        or "int" in actual_dtype_lower
-        or "int64" in actual_dtype_lower
-    ):
-        type_valid = True
-    elif expected_type == "string" and (
-        "object" in actual_dtype_lower
-        or "string" in actual_dtype_lower
-        or actual_dtype_lower == "str"
-    ):
-        type_valid = True
-    elif expected_type == "date":
-        type_valid = True
-
-    check_name = f"{column}_type_check"
-    if type_valid:
-        record_pass(
-            results,
-            check_name,
-            column,
-            f"Type validation passed (expected: {expected_type})",
-        )
-    else:
-        record_fail(
-            results,
-            check_name,
-            column,
-            f"Type mismatch: expected {expected_type}, got {actual_dtype}",
-            failed_rows=df.index.tolist(),
-        )
-
-
-def validate_nullability(
-    df: pd.DataFrame,
-    column: str,
-    col_schema: Dict[str, Any],
-    results: Dict[str, Any],
-) -> None:
-    """Validate nullable/non-nullable constraint for a column."""
-    nullable = col_schema.get("nullable", True)
-    if nullable:
-        return
-
-    null_mask = df[column].isna() | df[column].astype(str).str.strip().eq("")
-    null_count = int(null_mask.sum())
-    null_rows = df[null_mask].index.tolist()
-
-    check_name = f"{column}_not_null_check"
-    if null_count == 0:
-        record_pass(
-            results,
-            check_name,
-            column,
-            f"No null values found ({len(df)} rows checked)",
-        )
-    else:
-        record_fail(
-            results,
-            check_name,
-            column,
-            f"{null_count} null values found (should be non-null)",
-            failed_rows=null_rows,
-            examples=["NULL"] * min(null_count, 3),
-        )
-
-
-def validate_uniqueness(
-    df: pd.DataFrame,
-    column: str,
-    col_schema: Dict[str, Any],
-    results: Dict[str, Any],
-) -> None:
-    """Validate uniqueness constraint when enabled for a column."""
-    if not col_schema.get("unique", False):
-        return
-
-    duplicates = df[df[column].duplicated(keep=False)]
-    dup_count = len(duplicates)
-    check_name = f"{column}_unique_check"
-
-    if dup_count == 0:
-        record_pass(results, check_name, column, f"All {len(df)} values are unique")
-    else:
-        dup_values = duplicates[column].unique().tolist()
-        record_fail(
-            results,
-            check_name,
-            column,
-            f"{dup_count} duplicate values found (should be unique)",
-            failed_rows=duplicates.index.tolist(),
-            examples=dup_values[:3],
-        )
-
-
-def validate_range(
-    df: pd.DataFrame,
-    column: str,
-    col_schema: Dict[str, Any],
-    results: Dict[str, Any],
-) -> None:
-    """Validate numeric min/max range checks for numeric columns."""
-    if col_schema.get("type") not in ["int", "float"]:
-        return
-
-    numeric_series = pd.to_numeric(df[column], errors="coerce")
-    min_value = col_schema.get("min_value")
-    max_value = col_schema.get("max_value")
-
-    if min_value is not None:
-        below_min = df[numeric_series < min_value]
-        check_name = f"{column}_min_value_check"
-        if below_min.empty:
-            record_pass(results, check_name, column, f"All values >= {min_value}")
-        else:
-            record_fail(
-                results,
-                check_name,
-                column,
-                f"{len(below_min)} values below minimum ({min_value})",
-                failed_rows=below_min.index.tolist(),
-                examples=below_min[column].head(3).tolist(),
-            )
-
-    if max_value is not None:
-        above_max = df[numeric_series > max_value]
-        check_name = f"{column}_max_value_check"
-        if above_max.empty:
-            record_pass(results, check_name, column, f"All values <= {max_value}")
-        else:
-            record_fail(
-                results,
-                check_name,
-                column,
-                f"{len(above_max)} values above maximum ({max_value})",
-                failed_rows=above_max.index.tolist(),
-                examples=above_max[column].head(3).tolist(),
-            )
-
-
-def validate_pattern(
-    df: pd.DataFrame,
-    column: str,
-    col_schema: Dict[str, Any],
-    results: Dict[str, Any],
+def build_validation_schema(
+    schema_config: Dict[str, Dict[str, Any]],
     cleaning_imputation: Dict[str, Any] | None = None,
-) -> None:
-    """Validate regex pattern constraints for string columns."""
-    pattern = col_schema.get("pattern")
-    if not pattern or col_schema.get("type") != "string":
-        return
+) -> Tuple[DataFrameSchema, Dict[str, str]]:
+    """Build a Pandera DataFrame schema and check-name catalog from config.
 
-    placeholder = _placeholder_for_column(column, cleaning_imputation)
-    non_null = df[df[column].notna() & ~df[column].astype(str).str.strip().eq("")][
-        column
-    ].astype(str)
-    if non_null.empty:
-        return
+    Returns:
+        Tuple of (pandera schema, check catalog), where catalog maps
+        "<column>|<check_name>" to a user-facing check message.
+    """
+    columns: Dict[str, Column] = {}
+    check_catalog: Dict[str, str] = {}
 
-    if placeholder is not None:
-        non_null = non_null[non_null.str.strip() != placeholder]
-        if non_null.empty:
-            check_name = f"{column}_pattern_check"
-            record_pass(
-                results,
-                check_name,
-                column,
-                "Pattern check skipped for configured placeholder values",
+    for column, rules in schema_config.items():
+        checks: List[Check] = []
+        expected_type = str(rules.get("type", "")).strip().lower()
+
+        checks.append(
+            Check(
+                _build_type_checker(expected_type),
+                element_wise=True,
+                name=f"{column}_type_check",
             )
-            return
-
-    matches = non_null.str.match(pattern)
-    invalid = non_null[~matches]
-    check_name = f"{column}_pattern_check"
-
-    if invalid.empty:
-        record_pass(
-            results, check_name, column, f"All {len(non_null)} values match pattern"
         )
-    else:
-        record_fail(
-            results,
-            check_name,
-            column,
-            f"{len(invalid)} values do not match pattern: {pattern}",
-            failed_rows=invalid.index.tolist(),
-            examples=invalid.head(3).tolist(),
+        check_catalog[f"{column}|{column}_type_check"] = (
+            f"Type validation failed for expected type '{expected_type}'"
         )
 
+        if not bool(rules.get("nullable", True)):
+            checks.append(
+                Check(
+                    _not_null_or_blank,
+                    element_wise=True,
+                    name=f"{column}_not_null_check",
+                )
+            )
+            check_catalog[f"{column}|{column}_not_null_check"] = (
+                "Value is null or empty"
+            )
 
-def validate_allowed_values(
+        if bool(rules.get("unique", False)):
+            checks.append(Check(lambda s: ~s.duplicated(keep=False), name=f"{column}_unique_check"))
+            check_catalog[f"{column}|{column}_unique_check"] = "Value is duplicated"
+
+        if expected_type in {"int", "float"}:
+            checks.append(
+                Check(
+                    _numeric_or_blank,
+                    name=f"{column}_numeric_check",
+                )
+            )
+            check_catalog[f"{column}|{column}_numeric_check"] = "Value is not numeric"
+
+            if "min_value" in rules:
+                min_value = float(rules["min_value"])
+                checks.append(
+                    Check(
+                        _build_min_checker(min_value),
+                        name=f"{column}_min_value_check",
+                    )
+                )
+                check_catalog[f"{column}|{column}_min_value_check"] = (
+                    f"Value is below minimum {min_value:g}"
+                )
+
+            if "max_value" in rules:
+                max_value = float(rules["max_value"])
+                checks.append(
+                    Check(
+                        _build_max_checker(max_value),
+                        name=f"{column}_max_value_check",
+                    )
+                )
+                check_catalog[f"{column}|{column}_max_value_check"] = (
+                    f"Value is above maximum {max_value:g}"
+                )
+
+        if expected_type == "string":
+            checks.append(
+                Check(
+                    _string_or_blank,
+                    element_wise=True,
+                    name=f"{column}_string_type_check",
+                )
+            )
+            check_catalog[f"{column}|{column}_string_type_check"] = (
+                "Value is not a string"
+            )
+
+            placeholder = _placeholder_for_column(column, cleaning_imputation)
+
+            pattern = rules.get("pattern")
+            if pattern:
+                checks.append(
+                    Check(
+                        _build_pattern_checker(pattern, placeholder),
+                        element_wise=True,
+                        name=f"{column}_pattern_check",
+                    )
+                )
+                check_catalog[f"{column}|{column}_pattern_check"] = (
+                    f"Value does not match pattern {pattern}"
+                )
+
+            min_length = rules.get("min_length")
+            if min_length is not None:
+                checks.append(
+                    Check(
+                        _build_min_length_checker(int(min_length), placeholder),
+                        element_wise=True,
+                        name=f"{column}_min_length_check",
+                    )
+                )
+                check_catalog[f"{column}|{column}_min_length_check"] = (
+                    f"Value is shorter than {int(min_length)}"
+                )
+
+            max_length = rules.get("max_length")
+            if max_length is not None:
+                checks.append(
+                    Check(
+                        _build_max_length_checker(int(max_length), placeholder),
+                        element_wise=True,
+                        name=f"{column}_max_length_check",
+                    )
+                )
+                check_catalog[f"{column}|{column}_max_length_check"] = (
+                    f"Value is longer than {int(max_length)}"
+                )
+
+            allowed_values = rules.get("allowed_values")
+            if allowed_values:
+                checks.append(
+                    Check(
+                        _build_allowed_values_checker(
+                            allowed_values,
+                            placeholder,
+                        ),
+                        element_wise=True,
+                        name=f"{column}_allowed_values_check",
+                    )
+                )
+                check_catalog[f"{column}|{column}_allowed_values_check"] = (
+                    f"Value is not in allowed set {allowed_values}"
+                )
+
+        if expected_type == "date":
+            date_format = str(rules.get("format", "%Y-%m-%d"))
+            checks.append(
+                Check(
+                    _build_date_format_checker(date_format),
+                    element_wise=True,
+                    name=f"{column}_date_format_check",
+                )
+            )
+            check_catalog[f"{column}|{column}_date_format_check"] = (
+                f"Invalid date (expected format: {date_format})"
+            )
+
+            max_age_years = rules.get("max_age_years")
+            if max_age_years is not None:
+                checks.append(
+                    Check(
+                        _build_max_age_checker(date_format, int(max_age_years)),
+                        element_wise=True,
+                        name=f"{column}_max_age_check",
+                    )
+                )
+                check_catalog[f"{column}|{column}_max_age_check"] = (
+                    f"Date implies age greater than {int(max_age_years)}"
+                )
+
+        columns[column] = Column(
+            dtype=None,
+            checks=checks,
+            required=True,
+            nullable=True,
+            coerce=False,
+        )
+
+    schema = DataFrameSchema(columns=columns, strict=False, ordered=False)
+    return schema, check_catalog
+
+
+def execute_validation(
     df: pd.DataFrame,
-    column: str,
-    col_schema: Dict[str, Any],
-    results: Dict[str, Any],
-    cleaning_imputation: Dict[str, Any] | None = None,
-) -> None:
-    """Validate categorical allowed value list."""
-    allowed_values = col_schema.get("allowed_values")
-    if not allowed_values:
-        return
-
-    normalized_allowed = {str(value).strip().lower() for value in allowed_values}
-    placeholder = _placeholder_for_column(column, cleaning_imputation)
-    if placeholder is not None:
-        normalized_allowed.add(str(placeholder).strip().lower())
-
-    non_null = df[
-        df[column].notna() & ~df[column].astype(str).str.strip().eq("")
-    ].copy()
-    invalid_mask = ~non_null[column].astype(str).str.strip().str.lower().isin(
-        normalized_allowed
-    )
-    invalid = non_null[invalid_mask]
-
-    check_name = f"{column}_allowed_values_check"
-    if invalid.empty:
-        record_pass(
-            results, check_name, column, f"All values in allowed set: {allowed_values}"
-        )
-    else:
-        record_fail(
-            results,
-            check_name,
-            column,
-            f"{len(invalid)} values not in allowed set {allowed_values}",
-            failed_rows=invalid.index.tolist(),
-            examples=invalid[column].astype(str).unique().tolist()[:3],
-        )
-
-
-def validate_string_length(
-    df: pd.DataFrame,
-    column: str,
-    col_schema: Dict[str, Any],
-    results: Dict[str, Any],
-    cleaning_imputation: Dict[str, Any] | None = None,
-) -> None:
-    """Validate min/max string length constraints."""
-    if col_schema.get("type") != "string":
-        return
-
-    min_length = col_schema.get("min_length")
-    max_length = col_schema.get("max_length")
-    non_null = df[df[column].notna() & ~df[column].astype(str).str.strip().eq("")][
-        column
-    ].astype(str)
-    placeholder = _placeholder_for_column(column, cleaning_imputation)
-    if placeholder is not None:
-        non_null = non_null[non_null.str.strip() != placeholder]
-
-    if non_null.empty:
-        return
-
-    if min_length is not None:
-        too_short = non_null[non_null.str.len() < min_length]
-        check_name = f"{column}_min_length_check"
-        if too_short.empty:
-            record_pass(
-                results, check_name, column, f"All values >= {min_length} characters"
-            )
-        else:
-            record_fail(
-                results,
-                check_name,
-                column,
-                f"{len(too_short)} values shorter than {min_length} characters",
-                failed_rows=too_short.index.tolist(),
-                examples=too_short.head(3).tolist(),
-            )
-
-    if max_length is not None:
-        too_long = non_null[non_null.str.len() > max_length]
-        check_name = f"{column}_max_length_check"
-        if too_long.empty:
-            record_pass(
-                results, check_name, column, f"All values <= {max_length} characters"
-            )
-        else:
-            record_fail(
-                results,
-                check_name,
-                column,
-                f"{len(too_long)} values longer than {max_length} characters",
-                failed_rows=too_long.index.tolist(),
-                examples=too_long.head(3).tolist(),
-            )
-
-
-def validate_date(
-    df: pd.DataFrame,
-    column: str,
-    col_schema: Dict[str, Any],
-    results: Dict[str, Any],
-) -> None:
-    """Validate date format and validity for date columns."""
-    if col_schema.get("type") != "date":
-        return
-
-    expected_format = col_schema.get("format", "%Y-%m-%d")
-    non_null = df[df[column].notna() & ~df[column].astype(str).str.strip().eq("")][
-        column
-    ].astype(str)
-    if non_null.empty:
-        return
-
-    invalid_dates: List[str] = []
-    invalid_indices: List[int] = []
-
-    for idx, date_str in non_null.items():
-        text = str(date_str).strip()
-        if "invalid" in text.lower():
-            invalid_dates.append(text)
-            invalid_indices.append(int(idx))
-            continue
-
-        try:
-            datetime.strptime(text, expected_format)
-        except (ValueError, TypeError):
-            invalid_dates.append(text)
-            invalid_indices.append(int(idx))
-
-    check_name = f"{column}_date_format_check"
-    if not invalid_dates:
-        record_pass(
-            results,
-            check_name,
-            column,
-            f"All {len(non_null)} dates in format {expected_format}",
-        )
-    else:
-        record_fail(
-            results,
-            check_name,
-            column,
-            f"{len(invalid_dates)} invalid dates (expected format: {expected_format})",
-            failed_rows=invalid_indices,
-            examples=invalid_dates[:3],
-        )
-
-
-def record_pass(
-    results: Dict[str, Any], check_name: str, column: str, message: str
-) -> None:
-    """Record a passed check in results."""
-    results["passed"].append(
-        {"check": check_name, "column": column, "message": message}
-    )
-    results["pass_count"] += 1
-    results["total_checks"] += 1
-
-
-def record_fail(
-    results: Dict[str, Any],
-    check_name: str,
-    column: str,
-    message: str,
-    failed_rows: List[int] | None = None,
-    examples: List[Any] | None = None,
-) -> None:
-    """Record a failed check in results."""
-    results["failed"].append(
-        {
-            "check": check_name,
-            "column": column,
-            "message": message,
-            "failed_rows": failed_rows or [],
-            "examples": examples or [],
-        }
-    )
-    results["fail_count"] += 1
-    results["total_checks"] += 1
+    schema: DataFrameSchema,
+) -> pd.DataFrame:
+    """Run lazy Pandera validation and return failure cases DataFrame."""
+    try:
+        schema.validate(df, lazy=True)
+        return pd.DataFrame()
+    except pa.errors.SchemaErrors as exc:
+        return exc.failure_cases.copy()
 
 
 def finalize_validation_results(
-    results: Dict[str, Any], df: pd.DataFrame
+    results: Dict[str, Any],
+    df: pd.DataFrame,
+    failure_cases: pd.DataFrame,
+    check_catalog: Dict[str, str],
 ) -> Dict[str, Any]:
-    """Finalize summaries and build compatibility views by column and row."""
-    total_checks = results["total_checks"]
-    results["pass_rate"] = (
-        (results["pass_count"] / total_checks * 100) if total_checks else 0.0
-    )
+    """Build standardized validation output from Pandera failure cases."""
+    if not failure_cases.empty:
+        for _, failure in failure_cases.iterrows():
+            column = _normalize_column_name(failure.get("column"))
+            check_name = _normalize_check_name(failure.get("check"), column)
+            row_idx = _normalize_row_index(failure.get("index"))
+            row_number = row_idx + 1 if row_idx is not None else "N/A"
+            failure_value = failure.get("failure_case", "N/A")
 
-    organize_failures(results, df)
+            message = check_catalog.get(
+                f"{column}|{check_name}",
+                _build_default_message(column, check_name),
+            )
 
-    failed_rows = set()
-    for check_failure in results["failed"]:
-        for row_idx in check_failure.get("failed_rows", []):
-            failed_rows.add(int(row_idx) + 1)
+            results["failed"].append(
+                {
+                    "check": check_name,
+                    "column": column,
+                    "message": message,
+                    "failed_rows": [] if row_idx is None else [row_idx],
+                    "examples": [failure_value],
+                }
+            )
 
+            results["failures_by_column"].setdefault(column, []).append(
+                {
+                    "row_number": row_number,
+                    "value": failure_value,
+                    "message": message,
+                }
+            )
+
+            if row_number != "N/A":
+                results["failures_by_row"].setdefault(row_number, []).append(
+                    {
+                        "column": column,
+                        "check": check_name,
+                        "message": message,
+                        "value": failure_value,
+                    }
+                )
+
+    failed_check_keys = {
+        f"{failure['column']}|{failure['check']}" for failure in results["failed"]
+    }
+    total_checks = len(check_catalog)
+    fail_count = len(failed_check_keys)
+    pass_count = max(total_checks - fail_count, 0)
+
+    failed_rows = sorted(results["failures_by_row"].keys())
+
+    results["total_checks"] = total_checks
+    results["fail_count"] = fail_count
+    results["pass_count"] = pass_count
+    results["pass_rate"] = (pass_count / total_checks * 100.0) if total_checks else 0.0
     results["row_count"] = len(df)
     results["failed_rows"] = len(failed_rows)
-    results["passed_rows"] = len(df) - results["failed_rows"]
+    results["passed_rows"] = len(df) - len(failed_rows)
+
+    for check_key, message in check_catalog.items():
+        if check_key in failed_check_keys:
+            continue
+
+        column, check_name = check_key.split("|", 1)
+        results["passed"].append(
+            {
+                "check": check_name,
+                "column": column,
+                "message": message.replace("failed", "passed"),
+            }
+        )
+
     return results
 
 
-def organize_failures(results: Dict[str, Any], df: pd.DataFrame) -> None:
-    """Populate failures grouped by column and by row."""
-    failures_by_column: Dict[str, List[Dict[str, Any]]] = {}
-    failures_by_row: Dict[int, List[Dict[str, Any]]] = {}
+def _normalize_column_name(column_value: Any) -> str:
+    """Normalize Pandera column value to a display string."""
+    if column_value is None:
+        return "__dataframe__"
+    text = str(column_value).strip()
+    return text if text else "__dataframe__"
 
-    for failure in results["failed"]:
-        column = failure["column"]
-        failures_by_column.setdefault(column, [])
 
-        failed_rows = failure.get("failed_rows", [])
-        examples = failure.get("examples", [])
+def _normalize_check_name(check_value: Any, column: str) -> str:
+    """Normalize Pandera check value to a predictable check name."""
+    if check_value is None:
+        return f"{column}_check"
+    text = str(check_value).strip()
+    return text if text else f"{column}_check"
 
-        if not failed_rows:
-            failures_by_column[column].append(
-                {
-                    "row_number": "N/A",
-                    "value": examples[0] if examples else "N/A",
-                    "message": failure["message"],
-                }
-            )
-            continue
 
-        for index, row_idx in enumerate(failed_rows):
-            row_number = int(row_idx) + 1
-            if column in df.columns and row_idx in df.index:
-                value = df.at[row_idx, column]
-            elif index < len(examples):
-                value = examples[index]
-            else:
-                value = "N/A"
+def _normalize_row_index(index_value: Any) -> int | None:
+    """Convert Pandera failure index to integer row index when possible."""
+    if index_value is None or pd.isna(index_value):
+        return None
+    try:
+        return int(index_value)
+    except (TypeError, ValueError):
+        return None
 
-            detail = {
-                "row_number": row_number,
-                "value": value,
-                "message": failure["message"],
-            }
-            failures_by_column[column].append(detail)
 
-            failures_by_row.setdefault(row_number, []).append(
-                {
-                    "column": column,
-                    "check": failure["check"],
-                    "message": failure["message"],
-                    "value": value,
-                }
-            )
+def _build_default_message(column: str, check_name: str) -> str:
+    """Build fallback message for checks not found in the catalog."""
+    return f"Validation failed for {column} ({check_name})"
 
-    results["failures_by_column"] = failures_by_column
-    results["failures_by_row"] = failures_by_row
+
+def _is_missing(value: Any) -> bool:
+    """Determine whether a value should be treated as missing."""
+    if pd.isna(value):
+        return True
+    if isinstance(value, str) and value.strip() == "":
+        return True
+    return False
+
+
+def _not_null_or_blank(value: Any) -> bool:
+    """Check that value is neither null nor blank."""
+    return not _is_missing(value)
+
+
+def _string_or_blank(value: Any) -> bool:
+    """Check that non-missing values are strings."""
+    if _is_missing(value):
+        return True
+    return isinstance(value, str)
+
+
+def _numeric_or_blank(series: pd.Series) -> pd.Series:
+    """Check that each non-missing value in a series is numeric."""
+    series_as_str = series.astype(str)
+    blank_mask = series.isna() | series_as_str.str.strip().eq("")
+    numeric_mask = pd.to_numeric(series, errors="coerce").notna()
+    return blank_mask | numeric_mask
+
+
+def _build_type_checker(expected_type: str):
+    """Create element-wise type checker by expected semantic type."""
+
+    def check(value: Any) -> bool:
+        if _is_missing(value):
+            return True
+
+        if expected_type == "int":
+            try:
+                number = float(value)
+                return number.is_integer()
+            except (TypeError, ValueError):
+                return False
+
+        if expected_type == "float":
+            try:
+                float(value)
+                return True
+            except (TypeError, ValueError):
+                return False
+
+        if expected_type in {"string", "date"}:
+            return isinstance(value, str)
+
+        return True
+
+    return check
+
+
+def _build_min_checker(min_value: float):
+    """Create series-level minimum-value checker."""
+
+    def check(series: pd.Series) -> pd.Series:
+        numeric_series = pd.to_numeric(series, errors="coerce")
+        blank_mask = series.isna() | series.astype(str).str.strip().eq("")
+        return blank_mask | numeric_series.ge(min_value)
+
+    return check
+
+
+def _build_max_checker(max_value: float):
+    """Create series-level maximum-value checker."""
+
+    def check(series: pd.Series) -> pd.Series:
+        numeric_series = pd.to_numeric(series, errors="coerce")
+        blank_mask = series.isna() | series.astype(str).str.strip().eq("")
+        return blank_mask | numeric_series.le(max_value)
+
+    return check
+
+
+def _build_pattern_checker(pattern: str, placeholder: str | None):
+    """Create regex checker while allowing configured placeholders."""
+    compiled = re.compile(pattern)
+
+    def check(value: Any) -> bool:
+        if _is_missing(value):
+            return True
+        text = str(value).strip()
+        if placeholder is not None and text == placeholder:
+            return True
+        return bool(compiled.match(text))
+
+    return check
+
+
+def _build_min_length_checker(min_length: int, placeholder: str | None):
+    """Create string minimum length checker."""
+
+    def check(value: Any) -> bool:
+        if _is_missing(value):
+            return True
+        text = str(value).strip()
+        if placeholder is not None and text == placeholder:
+            return True
+        return len(text) >= min_length
+
+    return check
+
+
+def _build_max_length_checker(max_length: int, placeholder: str | None):
+    """Create string maximum length checker."""
+
+    def check(value: Any) -> bool:
+        if _is_missing(value):
+            return True
+        text = str(value).strip()
+        if placeholder is not None and text == placeholder:
+            return True
+        return len(text) <= max_length
+
+    return check
+
+
+def _build_allowed_values_checker(
+    allowed_values: List[Any],
+    placeholder: str | None,
+):
+    """Create checker for allowed categorical values."""
+    normalized = {str(value).strip().lower() for value in allowed_values}
+    if placeholder is not None:
+        normalized.add(str(placeholder).strip().lower())
+
+    def check(value: Any) -> bool:
+        if _is_missing(value):
+            return True
+        return str(value).strip().lower() in normalized
+
+    return check
+
+
+def _build_date_format_checker(date_format: str):
+    """Create strict date-format checker."""
+
+    def check(value: Any) -> bool:
+        if _is_missing(value):
+            return True
+
+        text = str(value).strip()
+        if "invalid" in text.lower():
+            return False
+
+        try:
+            datetime.strptime(text, date_format)
+            return True
+        except (ValueError, TypeError):
+            return False
+
+    return check
+
+
+def _build_max_age_checker(date_format: str, max_age_years: int):
+    """Create checker that enforces date-based age upper bound."""
+    today = datetime.now().date()
+
+    def check(value: Any) -> bool:
+        if _is_missing(value):
+            return True
+        text = str(value).strip()
+
+        try:
+            date_value = datetime.strptime(text, date_format).date()
+        except (ValueError, TypeError):
+            return True
+
+        age = today.year - date_value.year - (
+            (today.month, today.day) < (date_value.month, date_value.day)
+        )
+        return age <= max_age_years
+
+    return check
 
 
 def _placeholder_for_column(
-    column: str, cleaning_imputation: Dict[str, Any] | None
+    column: str,
+    cleaning_imputation: Dict[str, Any] | None,
 ) -> str | None:
-    """Get normalized configured placeholder for a column."""
+    """Return configured placeholder for a column, if available."""
     if not cleaning_imputation:
         return None
     value = cleaning_imputation.get(column)
