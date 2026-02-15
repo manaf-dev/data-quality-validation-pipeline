@@ -31,6 +31,9 @@ class DataValidator:
         """Initialize validator with shared configuration."""
         self.config = config
         self.schema = config.get_schema() or {}
+        self.cleaning_imputation = (
+            self.config.get("cleaning.missing_values.imputation", {}) or {}
+        )
         self.validation_results: Dict[str, Any] = {}
 
     def validate(self, df: pd.DataFrame) -> Dict[str, Any]:
@@ -49,9 +52,27 @@ class DataValidator:
             validate_nullability(normalized_df, column, col_schema, results)
             validate_uniqueness(normalized_df, column, col_schema, results)
             validate_range(normalized_df, column, col_schema, results)
-            validate_pattern(normalized_df, column, col_schema, results)
-            validate_allowed_values(normalized_df, column, col_schema, results)
-            validate_string_length(normalized_df, column, col_schema, results)
+            validate_pattern(
+                normalized_df,
+                column,
+                col_schema,
+                results,
+                self.cleaning_imputation,
+            )
+            validate_allowed_values(
+                normalized_df,
+                column,
+                col_schema,
+                results,
+                self.cleaning_imputation,
+            )
+            validate_string_length(
+                normalized_df,
+                column,
+                col_schema,
+                results,
+                self.cleaning_imputation,
+            )
             validate_date(normalized_df, column, col_schema, results)
 
         self.validation_results = finalize_validation_results(results, normalized_df)

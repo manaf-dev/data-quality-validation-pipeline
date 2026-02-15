@@ -50,7 +50,7 @@ def validate_type(
     ):
         type_valid = True
     elif expected_type == "string" and (
-        "object" in actual_dtype or "string" in actual_dtype
+        "object" in actual_dtype or "string" in actual_dtype or actual_dtype == "str"
     ):
         type_valid = True
     elif expected_type == "date":
@@ -185,17 +185,31 @@ def validate_pattern(
     column: str,
     col_schema: Dict[str, Any],
     results: Dict[str, Any],
+    cleaning_imputation: Dict[str, Any] | None = None,
 ) -> None:
     """Validate regex pattern constraints for string columns."""
     pattern = col_schema.get("pattern")
     if not pattern or col_schema.get("type") != "string":
         return
 
+    placeholder = _placeholder_for_column(column, cleaning_imputation)
     non_null = df[df[column].notna() & ~df[column].astype(str).str.strip().eq("")][
         column
     ].astype(str)
     if non_null.empty:
         return
+
+    if placeholder is not None:
+        non_null = non_null[non_null.str.strip() != placeholder]
+        if non_null.empty:
+            check_name = f"{column}_pattern_check"
+            record_pass(
+                results,
+                check_name,
+                column,
+                "Pattern check skipped for configured placeholder values",
+            )
+            return
 
     matches = non_null.str.match(pattern)
     invalid = non_null[~matches]
@@ -221,6 +235,7 @@ def validate_allowed_values(
     column: str,
     col_schema: Dict[str, Any],
     results: Dict[str, Any],
+    cleaning_imputation: Dict[str, Any] | None = None,
 ) -> None:
     """Validate categorical allowed value list."""
     allowed_values = col_schema.get("allowed_values")
@@ -228,6 +243,10 @@ def validate_allowed_values(
         return
 
     normalized_allowed = {str(value).strip().lower() for value in allowed_values}
+    placeholder = _placeholder_for_column(column, cleaning_imputation)
+    if placeholder is not None:
+        normalized_allowed.add(str(placeholder).strip().lower())
+
     non_null = df[
         df[column].notna() & ~df[column].astype(str).str.strip().eq("")
     ].copy()
@@ -257,6 +276,7 @@ def validate_string_length(
     column: str,
     col_schema: Dict[str, Any],
     results: Dict[str, Any],
+    cleaning_imputation: Dict[str, Any] | None = None,
 ) -> None:
     """Validate min/max string length constraints."""
     if col_schema.get("type") != "string":
@@ -267,6 +287,9 @@ def validate_string_length(
     non_null = df[df[column].notna() & ~df[column].astype(str).str.strip().eq("")][
         column
     ].astype(str)
+    placeholder = _placeholder_for_column(column, cleaning_imputation)
+    if placeholder is not None:
+        non_null = non_null[non_null.str.strip() != placeholder]
 
     if non_null.empty:
         return
@@ -335,7 +358,7 @@ def validate_date(
 
         try:
             datetime.strptime(text, expected_format)
-        except ValueError, TypeError:
+        except (ValueError, TypeError):
             invalid_dates.append(text)
             invalid_indices.append(int(idx))
 
@@ -462,3 +485,15 @@ def organize_failures(results: Dict[str, Any], df: pd.DataFrame) -> None:
 
     results["failures_by_column"] = failures_by_column
     results["failures_by_row"] = failures_by_row
+
+
+def _placeholder_for_column(
+    column: str, cleaning_imputation: Dict[str, Any] | None
+) -> str | None:
+    """Get normalized configured placeholder for a column."""
+    if not cleaning_imputation:
+        return None
+    value = cleaning_imputation.get(column)
+    if value is None:
+        return None
+    return str(value).strip()
