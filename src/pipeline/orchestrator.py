@@ -47,13 +47,15 @@ class DataPipeline:
         self,
         input_path: str = "data/raw/customers_raw.csv",
         reports_dir: str | None = None,
+        output_dir: str | None = None,
+        dry_run: bool = False,
     ) -> int:
         """Execute full workflow and return process exit code."""
         stage_results = []
         timestamp = get_timestamp()
         output_cfg = self.config.get("pipeline.output", {})
         reports_output_dir = reports_dir or output_cfg.get("reports_dir", "reports")
-        cleaned_output_dir = "data/cleaned"
+        cleaned_output_dir = output_dir or "data/cleaned"
         cleaned_path = os.path.join(
             cleaned_output_dir,
             output_cfg.get("cleaned_filename", "customers_cleaned.csv"),
@@ -93,15 +95,63 @@ class DataPipeline:
                 }
             )
 
-            self.logger.info("Running data profiling")
+            self.logger.info("Stage PROFILE: profiling raw data")
             self.profiler.profile(raw_df)
-            save_report(self.profiler.generate_report(), report_paths["data_quality"])
+            if not dry_run:
+                save_report(self.profiler.generate_report(), report_paths["data_quality"])
+            stage_results.append(
+                {
+                    "name": "PROFILE",
+                    "success": True,
+                    "headline": "Profiled raw data quality",
+                    "details": [],
+                }
+            )
+
+            self.logger.info("Stage DETECT PII: scanning raw data")
+            pii_results = self.pii_detector.detect(raw_df)
+            if not dry_run:
+                save_report(self.pii_detector.generate_report(), report_paths["pii"])
+            stage_results.append(
+                {
+                    "name": "DETECT PII",
+                    "success": True,
+                    "headline": "PII patterns identified",
+                    "details": [
+                        f"{pii_results['detected_pii']['emails_found']['count']} email addresses",
+                        f"{pii_results['detected_pii']['phone_numbers_found']['count']} phone numbers",
+                        f"{pii_results['detected_pii']['addresses_found']['count']} addresses",
+                        f"{pii_results['detected_pii']['dates_of_birth_found']['count']} dates of birth",
+                    ],
+                }
+            )
+
+            self.logger.info("Stage VALIDATE: validating raw data")
+            pre_validation_results = self.validator.validate(raw_df)
+            if not dry_run:
+                save_report(self.validator.generate_report(), report_paths["validation"])
+            stage_results.append(
+                {
+                    "name": "VALIDATE",
+                    "success": pre_validation_results.get("failed_rows", 0) == 0,
+                    "headline": (
+                        "Passed schema validation"
+                        if pre_validation_results.get("failed_rows", 0) == 0
+                        else "Validation failed"
+                    ),
+                    "details": [
+                        f"customer_id: {len(raw_df) - _column_fail_count(pre_validation_results, 'customer_id')}/{len(raw_df)} unique",
+                        f"first_name: {len(raw_df) - _column_fail_count(pre_validation_results, 'first_name')}/{len(raw_df)} non-null",
+                        f"email: {len(raw_df) - _column_fail_count(pre_validation_results, 'email')}/{len(raw_df)} valid format",
+                    ],
+                }
+            )
 
             self.logger.info("Stage CLEAN: cleaning raw data")
-            pre_validation_results = self.validator.validate(raw_df)
             cleaned_df = self.cleaner.clean(raw_df)
             output_rows = len(cleaned_df)
-            save_dataframe(cleaned_df, cleaned_path)
+            if not dry_run:
+                save_dataframe(cleaned_df, cleaned_path)
             clean_stats = self.cleaner.results.get("cleaning_stats", {})
             stage_results.append(
                 {
@@ -120,17 +170,23 @@ class DataPipeline:
                 }
             )
 
-            self.logger.info("Stage VALIDATE: validating cleaned data")
+            self.logger.info("Stage REVALIDATE: validating cleaned data")
             cleaned_validation_results = self.validator.validate(cleaned_df)
-            save_report(self.validator.generate_report(), report_paths["validation"])
+            if not dry_run:
+                cleaning_log = self.cleaner.generate_report(
+                    pre_validation=pre_validation_results,
+                    post_validation=cleaned_validation_results,
+                )
+                save_report(cleaning_log, report_paths["cleaning"])
+                save_report(self.validator.generate_report(), report_paths["validation"])
             stage_results.append(
                 {
-                    "name": "VALIDATE",
+                    "name": "REVALIDATE",
                     "success": cleaned_validation_results.get("failed_rows", 0) == 0,
                     "headline": (
-                        "Passed schema validation"
+                        "Passed schema validation after cleaning"
                         if cleaned_validation_results.get("failed_rows", 0) == 0
-                        else "Validation failed"
+                        else "Validation still failing after cleaning"
                     ),
                     "details": [
                         f"customer_id: {len(cleaned_df) - _column_fail_count(cleaned_validation_results, 'customer_id')}/{len(cleaned_df)} unique",
@@ -139,13 +195,6 @@ class DataPipeline:
                     ],
                 }
             )
-
-            self.logger.info("Generating cleaning log")
-            cleaning_log = self.cleaner.generate_report(
-                pre_validation=pre_validation_results,
-                post_validation=cleaned_validation_results,
-            )
-            save_report(cleaning_log, report_paths["cleaning"])
 
             if cleaned_validation_results.get("failed_rows", 0) > 0:
                 quality = "FAIL"
@@ -157,32 +206,16 @@ class DataPipeline:
                         "Validation failed after cleaning and continue_pipeline=false"
                     )
 
-            self.logger.info("Stage DETECT PII: scanning cleaned data")
-            pii_results = self.pii_detector.detect(cleaned_df)
-            save_report(self.pii_detector.generate_report(), report_paths["pii"])
-            stage_results.append(
-                {
-                    "name": "DETECT PII",
-                    "success": True,
-                    "headline": "PII patterns identified",
-                    "details": [
-                        f"{pii_results['detected_pii']['emails_found']['count']} email addresses",
-                        f"{pii_results['detected_pii']['phone_numbers_found']['count']} phone numbers",
-                        f"{pii_results['detected_pii']['addresses_found']['count']} addresses",
-                        f"{pii_results['detected_pii']['dates_of_birth_found']['count']} dates of birth",
-                    ],
-                }
-            )
-
             self.logger.info("Stage MASK: masking cleaned data")
             masked_df = self.masker.mask(cleaned_df)
-            save_dataframe(masked_df, masked_path)
-            masked_sample = self.masker.generate_report(
-                original_df=cleaned_df,
-                masked_df=masked_df,
-                sample_size=int(self.config.get("reporting.sample_size", 2)),
-            )
-            save_report(masked_sample, report_paths["masked_sample"])
+            if not dry_run:
+                save_dataframe(masked_df, masked_path)
+                masked_sample = self.masker.generate_report(
+                    original_df=cleaned_df,
+                    masked_df=masked_df,
+                    sample_size=int(self.config.get("reporting.sample_size", 2)),
+                )
+                save_report(masked_sample, report_paths["masked_sample"])
             stage_results.append(
                 {
                     "name": "MASK",
@@ -198,22 +231,23 @@ class DataPipeline:
                 }
             )
 
-            stage_results.append(
-                {
-                    "name": "SAVE",
-                    "success": True,
-                    "headline": "Saved datasets and reports",
-                    "details": [
-                        f"{cleaned_path}",
-                        f"{masked_path}",
-                        report_paths["data_quality"],
-                        report_paths["validation"],
-                        report_paths["pii"],
-                        report_paths["cleaning"],
-                        report_paths["masked_sample"],
-                    ],
-                }
-            )
+            if not dry_run:
+                stage_results.append(
+                    {
+                        "name": "SAVE",
+                        "success": True,
+                        "headline": "Saved datasets and reports",
+                        "details": [
+                            f"{cleaned_path}",
+                            f"{masked_path}",
+                            report_paths["data_quality"],
+                            report_paths["validation"],
+                            report_paths["pii"],
+                            report_paths["cleaning"],
+                            report_paths["masked_sample"],
+                        ],
+                    }
+                )
 
         except Exception as exc:
             self.logger.exception("Pipeline execution failed")
@@ -229,21 +263,25 @@ class DataPipeline:
                 }
             )
 
-        execution_report = build_pipeline_execution_report(
-            timestamp=timestamp,
-            stage_results=stage_results,
-            summary={
-                "input_rows": input_rows,
-                "output_rows": output_rows,
-                "quality": quality,
-                "pii_risk": pii_risk,
-                "status": status,
-            },
-        )
-        save_report(execution_report, report_paths["pipeline_execution"])
-        self.logger.info(
-            "Pipeline execution report saved to %s", report_paths["pipeline_execution"]
-        )
+        if not dry_run:
+            execution_report = build_pipeline_execution_report(
+                timestamp=timestamp,
+                stage_results=stage_results,
+                summary={
+                    "input_rows": input_rows,
+                    "output_rows": output_rows,
+                    "quality": quality,
+                    "pii_risk": pii_risk,
+                    "status": status,
+                },
+            )
+            save_report(execution_report, report_paths["pipeline_execution"])
+            self.logger.info(
+                "Pipeline execution report saved to %s",
+                report_paths["pipeline_execution"],
+            )
+        else:
+            self.logger.info("Dry-run enabled: skipped writing reports and output files")
 
         return 0 if status.startswith("SUCCESS") else 1
 

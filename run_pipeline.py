@@ -17,12 +17,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--reports-dir",
-        default=None,
+        default="reports",
         help="Optional output directory for generated report text files.",
     )
     parser.add_argument(
-        "--cleaned-dir",
-        default=None,
+        "--output-dir",
+        default="data/cleaned",
         help="Optional output directory for cleaned and masked CSV files.",
     )
     parser.add_argument(
@@ -53,13 +53,18 @@ def main() -> int:
         print(f"Error: Config file not found: {args.config}")
         sys.exit(1)
 
-    os.makedirs(args.reports_dir, exist_ok=True)
-    os.makedirs("data/masked", exist_ok=True)
+    if not args.dry_run:
+        if args.reports_dir:
+            os.makedirs(args.reports_dir, exist_ok=True)
+        if args.output_dir:
+            os.makedirs(args.output_dir, exist_ok=True)
 
     pipeline = DataPipeline(config_path=args.config)
     return pipeline.run(
         input_path=args.input,
         reports_dir=args.reports_dir,
+        output_dir=args.output_dir,
+        dry_run=args.dry_run,
     )
 
 
