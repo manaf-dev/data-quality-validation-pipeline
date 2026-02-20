@@ -203,7 +203,7 @@ def save_report(content: str, filepath: str) -> None:
             os.makedirs(output_dir, exist_ok=True)
 
         # Save report
-        with open(filepath, "w") as f:
+        with open(filepath, "w", encoding="utf-8") as f:
             f.write(content)
 
         logging.info(f"Saved report to {filepath}")

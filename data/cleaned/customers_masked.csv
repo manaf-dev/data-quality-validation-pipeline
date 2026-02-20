@@ -1,9 +1,11 @@
-customer_id,first_name,last_name,email,phone,date_of_birth,address,income,account_status,created_date
-1,J***,D***,j*******@gmail.com,***-***-4567,1985-**-**,[MASKED ADDRESS],75000,active,2024-01-10
-2,J***,S****,j*********@company.com,***-***-6543,1990-**-**,[MASKED ADDRESS],95000,active,2024-01-11
-3,[********,J******,b**********@email.com,***-***-5678,1988-**-**,[MASKED ADDRESS],0,suspended,2024-01-12
-4,M***,B****,m*********@gmail.com,***-***-6789,1975-**-**,[MASKED ADDRESS],120000,unknown,2024-01-13
-5,R*****,[********,r************@yahoo.com,***-***-7890,2005-**-**,[MASKED ADDRESS],55000,active,2024-01-15
-7,M******,M*****,m*************@work.com,***-***-9012,1992-**-**,[MASKED ADDRESS],98000,active,2024-01-17
-8,S****,W*****,s***********@gmail.com,***-***-0123,1968-**-**,[MASKED ADDRESS],105000,inactive,2024-01-18
-9,D****,M****,d**********@hotmail.com,***-***-0123,1958-**-**,[MASKED ADDRESS],110000,active,2024-01-19
+customer_id,first_name,last_name,email,phone,date_of_birth,address,income,account_status,created_date,date_of_birth_invalid_flag,created_date_invalid_flag
+1,J***,D***,j*******@gmail.com,***-***-4567,1985-**-**,[MASKED ADDRESS],75000.0,active,2024-01-10,False,False
+2,J***,S****,j*********@company.com,***-***-6543,1990-**-**,[MASKED ADDRESS],95000.0,active,2024-01-11,False,False
+3,[********,J******,b**********@email.com,***-***-5678,1988-**-**,[MASKED ADDRESS],0.0,suspended,2024-01-12,False,False
+4,M***,B****,m*********@gmail.com,***-***-6789,1975-**-**,[MASKED ADDRESS],120000.0,[UNKNOWN],2024-01-13,False,False
+5,R*****,[********,r************@yahoo.com,***-***-7890,2005-**-**,[MASKED ADDRESS],55000.0,active,2024-01-15,False,False
+6,P*******,D****,p*************@gmail.com,***-***-8901,****-**-**,[MASKED ADDRESS],82000.0,active,2024-01-16,True,False
+7,M******,M*****,m*************@work.com,***-***-9012,1992-**-**,[MASKED ADDRESS],98000.0,active,2024-01-17,False,False
+8,S****,W*****,s***********@gmail.com,***-***-0123,1968-**-**,[MASKED ADDRESS],105000.0,inactive,2024-01-18,False,False
+9,D****,M****,d**********@hotmail.com,***-***-0123,1958-**-**,[MASKED ADDRESS],110000.0,active,2024-01-19,False,False
+10,J*******,T*****,j**************@company.net,***-***-1234,1970-**-**,[MASKED ADDRESS],88000.0,active,[UNKNOWN],False,True

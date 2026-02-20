@@ -151,7 +151,10 @@ cleaning:
       last_name: "[UNKNOWN]"
       address: "[UNKNOWN]"
       income: 0
-      account_status: "unknown"
+      account_status: "[UNKNOWN]"
+      date_of_birth: "[UNKNOWN]"
+      created_date: "[UNKNOWN]"
+
 
 # Validation Configuration
 validation:

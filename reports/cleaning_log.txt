@@ -1,7 +1,7 @@
 DATA CLEANING LOG
 =================
 
-Generated: 2026-02-15 11:23:04
+Generated: 2026-02-20 11:37:05
 
 ACTIONS TAKEN:
 --------------
@@ -9,18 +9,18 @@ Normalization:
 - Phone format: Converted mixed formats -> XXX-XXX-XXXX (3 rows affected)
 - Date format: Converted mixed formats -> YYYY-MM-DD (2 rows affected)
 - Name case: Applied configured case normalization (1 rows affected)
-- Invalid date rows dropped: 2
+- Invalid date rows dropped: 0
 
 Missing Values:
-- account_status: 1 rows filled -> 'unknown'
+- account_status: 1 rows filled -> '[UNKNOWN]'
 - address: 2 rows filled -> '[UNKNOWN]'
 - first_name: 1 rows filled -> '[UNKNOWN]'
-- income: 1 rows filled -> '0'
+- income: 1 rows filled -> '0.0'
 - last_name: 1 rows filled -> '[UNKNOWN]'
 
 Validation After Cleaning:
-- Before: 10 rows failed
-- After: 0 rows failed
-- Status: PASS
+- Before: 4 rows failed
+- After: 2 rows failed
+- Status: FAIL
 
-Output: customers_cleaned.csv (8 rows, 10 columns)
+Output: customers_cleaned.csv (10 rows, 12 columns)

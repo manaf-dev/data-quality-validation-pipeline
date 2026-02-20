@@ -1,7 +1,7 @@
 PII DETECTION REPORT
 ======================
 
-Generated: 2026-02-15 11:23:04
+Generated: 2026-02-20 11:37:05
 Total rows: 10
 
 RISK ASSESSMENT:
@@ -11,7 +11,7 @@ RISK ASSESSMENT:
 DETECTED PII:
 - Emails found: 10 (100.0%)
 - Phone numbers found: 10 (100.0%)
-- Addresses found: 9 (90.0%)
+- Addresses found: 8 (80.0%)
 - Dates of birth found: 9 (90.0%)
 
 EXPOSURE RISK:
@@ -22,7 +22,7 @@ EXPOSURE RISK:
 Rows with any exposed PII: 10 (100.0%)
 Example exposed rows:
 - row=0 customer_id=1 pii_fields=5
-- row=1 customer_id=2 pii_fields=5
+- row=1 customer_id=2 pii_fields=4
 - row=2 customer_id=3 pii_fields=5
 
 MITIGATION: Mask all PII before sharing with analytics teams
