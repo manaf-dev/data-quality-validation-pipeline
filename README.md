@@ -203,6 +203,10 @@ python run_pipeline.py \
 
 Keep configuration values explicit and deterministic. Avoid undocumented ad-hoc transformations in code.
 
+## My Cleaning Strategy
+
+I handle missing values through config-driven imputation so the pipeline behavior stays predictable across runs. For invalid dates in `date_of_birth` and `created_date`, I flag the affected rows (`*_invalid_flag`) and impute them with `[UNKNOWN]` instead of dropping records. I chose this to preserve row-level continuity for downstream processing while still making data quality issues explicit and auditable.
+
 ## Testing
 
 Run tests with:
