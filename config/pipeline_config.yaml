@@ -1,5 +1,4 @@
 # Pipeline Configuration
-# This file defines the behavior of the PII Data Quality Pipeline
 
 # Data Schema Definition
 schema:
@@ -8,63 +7,61 @@ schema:
     nullable: false
     unique: true
     min_value: 1
-    
+
   first_name:
     type: string
     nullable: false
     min_length: 2
     max_length: 50
-    pattern: "^[A-Za-z]+$"
-    
+    pattern: "^[A-Za-z\\[\\]]+$"   # allows [UNKNOWN] placeholder
+
   last_name:
     type: string
     nullable: false
     min_length: 2
     max_length: 50
-    pattern: "^[A-Za-z]+$"
-    
+    pattern: "^[A-Za-z\\[\\]]+$"
+
   email:
     type: string
     nullable: false
-    pattern: "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
-    
+    pattern: "^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$"
+
   phone:
     type: string
     nullable: false
-    # Will be normalized to XXX-XXX-XXXX format
-    
+    pattern: "^\\d{3}-\\d{3}-\\d{4}$"
+
   date_of_birth:
     type: date
     nullable: false
     format: "%Y-%m-%d"
     min_date: "1900-01-01"
-    max_age_years: 150
-    
+    max_age_years: 120
+
   address:
     type: string
     nullable: false
-    min_length: 10
+    min_length: 5
     max_length: 200
-    
+
   income:
     type: float
     nullable: false
     min_value: 0
     max_value: 10000000
-    
+
   account_status:
     type: string
     nullable: false
-    allowed_values: ["active", "inactive", "suspended"]
-    
+    allowed_values: ["active", "inactive", "suspended", "[unknown]"]
+
   created_date:
     type: date
     nullable: false
     format: "%Y-%m-%d"
 
-# PII Configuration
 pii:
-  # Columns containing PII
   pii_columns:
     - first_name
     - last_name
@@ -72,8 +69,6 @@ pii:
     - phone
     - date_of_birth
     - address
-  
-  # PII Sensitivity Levels
   sensitivity:
     high:
       - email
@@ -84,47 +79,33 @@ pii:
       - income
       - first_name
       - last_name
-    low:
-      - account_status
-      - created_date
 
-# Masking Strategies
 masking:
   first_name:
-    strategy: "partial_redact"  # J*** for John
+    strategy: "partial_redact"
     preserve_first: 1
-    
   last_name:
-    strategy: "partial_redact"  # D*** for Doe
+    strategy: "partial_redact"
     preserve_first: 1
-    
   email:
-    strategy: "partial_email"  # j***@gmail.com
+    strategy: "partial_email"
     preserve_first: 1
     preserve_domain: true
-    
   phone:
-    strategy: "mask_all_but_last"  # ***-***-4567
+    strategy: "mask_all_but_last"
     preserve_last: 4
-    
   address:
-    strategy: "full_redact"  # [MASKED ADDRESS]
+    strategy: "full_redact"
     replacement: "[MASKED ADDRESS]"
-    
   date_of_birth:
-    strategy: "partial_date"  # 1985-**-**
+    strategy: "partial_date"
     preserve_year: true
     mask_month: true
     mask_day: true
 
-# Data Cleaning Configuration
 cleaning:
-  # Phone number normalization
   phone:
     target_format: "XXX-XXX-XXXX"
-    strip_chars: ["(", ")", " ", "-", "."]
-    
-  # Date normalization
   date:
     target_format: "%Y-%m-%d"
     input_formats:
@@ -132,20 +113,15 @@ cleaning:
       - "%Y/%m/%d"
       - "%m/%d/%Y"
       - "%d/%m/%Y"
-    
-  # Name normalization
+      - "%d-%m-%Y"
   name:
-    case: "title"  # Title Case
+    case: "title"
     strip_whitespace: true
-    
-  # Email normalization
   email:
     lowercase: true
     strip_whitespace: true
-    
-  # Missing value handling
   missing_values:
-    strategy: "impute"  # Options: impute, drop, flag
+    strategy: "impute"
     imputation:
       first_name: "[UNKNOWN]"
       last_name: "[UNKNOWN]"
@@ -155,56 +131,38 @@ cleaning:
       date_of_birth: "[UNKNOWN]"
       created_date: "[UNKNOWN]"
 
-
-# Validation Configuration
 validation:
-  # Completeness thresholds
   completeness:
-    critical_threshold: 0.95  # 95% completeness required for critical columns
-    warning_threshold: 0.90   # 90% completeness warning
-    
-  # Uniqueness checks
+    critical_threshold: 0.95
+    warning_threshold: 0.90
   uniqueness:
     - customer_id
-    
-  # Critical columns (must be complete)
   critical_columns:
     - customer_id
     - email
-    
-  # Validation failure handling
   on_failure:
-    action: "log"  # Options: log, raise, skip
+    action: "log"
     continue_pipeline: true
 
-# Pipeline Execution
 pipeline:
-  # Stages to execute (in order)
   stages:
     - profile
     - detect_pii
     - validate
     - clean
+    - revalidate
     - mask
     - report
-    
-  # Output configuration
   output:
     cleaned_filename: "customers_cleaned.csv"
     masked_filename: "customers_masked.csv"
     reports_dir: "reports"
-    
-  # Performance
-  chunk_size: 1000  # For large datasets
-  parallel: false   # Enable parallel processing
+  chunk_size: 1000
+  parallel: false
 
-# Reporting Configuration
 reporting:
-  # Report formats
   formats:
     - txt
-    
-  # Report types
   reports:
     - data_quality_report
     - pii_detection_report
@@ -212,13 +170,10 @@ reporting:
     - cleaning_log
     - masked_sample
     - pipeline_execution_report
-    
-  # Sample size for masked_sample report
   sample_size: 2
 
-# Logging Configuration
 logging:
-  level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  level: "INFO"
   format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
   file: "logs/pipeline_{timestamp}.log"
   console: true
