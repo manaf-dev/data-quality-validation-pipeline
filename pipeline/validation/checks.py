@@ -44,7 +44,10 @@ class ValidationReport:
     def failed_row_numbers(self) -> Set[int]:
         if self._failed_row_numbers is None:
             self._failed_row_numbers = {
-                f.row_number for cr in self.column_results for f in cr.failures
+                f.row_number
+                for cr in self.column_results
+                for f in cr.failures
+                if f.severity == "error"
             }
         return self._failed_row_numbers
 
@@ -583,7 +586,7 @@ def run_validation(
                 ColumnCheckResult(
                     column=column,
                     check_name=descriptor.name,
-                    passed=not failures,
+                    passed=not any(f.severity == "error" for f in failures),
                     failures=failures,
                 )
             )

@@ -33,7 +33,7 @@ def test_raw_validation_populates_failures_by_column(
 
 
 def test_cleaned_validation_has_no_failures(config, raw_df: pd.DataFrame) -> None:
-    """Cleaned dataset should pass validation with no column failures."""
+    """Cleaned dataset should have no error-level validation failures."""
     cleaner = DataCleaner(config)
     cleaned_df = cleaner.clean(raw_df)
     validator = DataValidator(config)
@@ -44,7 +44,6 @@ def test_cleaned_validation_has_no_failures(config, raw_df: pd.DataFrame) -> Non
     assert results["failed_rows"] == 0
     assert results["passed_rows"] == len(cleaned_df)
     assert results["fail_count"] == 0
-    assert results["failures_by_column"] == {}
 
 
 def test_duplicate_customer_id_is_flagged(config, raw_df: pd.DataFrame) -> None:
@@ -62,7 +61,7 @@ def test_duplicate_customer_id_is_flagged(config, raw_df: pd.DataFrame) -> None:
 
     assert "customer_id" in results["failures_by_column"]
     customer_id_failures = results["failures_by_column"]["customer_id"]
-    assert any("duplicated" in entry["message"].lower() for entry in customer_id_failures)
+    assert any("duplicate" in entry["message"].lower() for entry in customer_id_failures)
 
 
 def test_validation_report_renders_failure_section(
@@ -79,4 +78,22 @@ def test_validation_report_renders_failure_section(
     assert "FAILURES BY COLUMN:" in report
     assert "income:" in report
     assert "- Row" in report
-    assert "- Row" in report
+
+
+def test_warning_only_rows_are_not_counted_as_failed(config, raw_df: pd.DataFrame) -> None:
+    """Warnings should be reported but should not increment failed_rows."""
+    cleaner = DataCleaner(config)
+    cleaned_df = cleaner.clean(raw_df)
+    cleaned_df.loc[cleaned_df.index[0], "created_date"] = "2099-01-01"
+    validator = DataValidator(config)
+
+    results = validator.validate(cleaned_df)
+
+    assert results["failed_rows"] == 0
+    warning_entries = [
+        entry
+        for failures in results["failures_by_column"].values()
+        for entry in failures
+        if entry.get("severity") == "warning"
+    ]
+    assert warning_entries

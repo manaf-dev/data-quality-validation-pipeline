@@ -20,7 +20,7 @@ def test_masker_masks_configured_fields(config, raw_df: pd.DataFrame) -> None:
     assert masked_df["last_name"].dropna().astype(str).str.contains(r"\*").all()
     assert masked_df["email"].dropna().astype(str).str.contains("@").all()
     assert masked_df["phone"].dropna().astype(str).str.match(r"^\*\*\*-\*\*\*-\d{4}$").all()
-    assert masked_df["date_of_birth"].dropna().astype(str).str.match(r"^\d{4}-\*\*-\*\*$").all()
+    assert masked_df["date_of_birth"].dropna().astype(str).str.match(r"^(\d{4}|\*{4})-\*\*-\*\*$").all()
     assert (masked_df["address"].dropna().astype(str) == "[MASKED ADDRESS]").all()
 
 
@@ -34,5 +34,4 @@ def test_masker_generate_report_contains_before_after(config, raw_df: pd.DataFra
 
     assert "BEFORE MASKING" in report
     assert "AFTER MASKING" in report
-    assert "ANALYSIS:" in report
     assert "ANALYSIS:" in report

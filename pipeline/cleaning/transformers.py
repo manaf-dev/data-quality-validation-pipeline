@@ -172,6 +172,30 @@ def _handle_missing_values(
     return actions
 
 
+def _normalize_allowed_values(
+    df: pd.DataFrame, schema: Dict, cleaning: Dict
+) -> Dict[str, Any]:
+    imputation = cleaning.get("missing_values", {}).get("imputation", {})
+    actions: Dict[str, Any] = {}
+    for col, rules in schema.items():
+        allowed_values = rules.get("allowed_values")
+        if not allowed_values or col not in df.columns:
+            continue
+        allowed_set = {str(v).strip().lower() for v in allowed_values}
+        series = df[col].astype("string").str.strip()
+        invalid_mask = series.notna() & ~series.str.lower().isin(allowed_set)
+        invalid_rows = int(invalid_mask.sum())
+        if invalid_rows == 0:
+            continue
+
+        replacement = imputation.get(col)
+        if replacement is None:
+            replacement = allowed_values[0]
+        df.loc[invalid_mask, col] = replacement
+        actions[col] = {"normalized_rows": invalid_rows, "replacement": replacement}
+    return actions
+
+
 def _convert_types(df: pd.DataFrame, schema: Dict):
     converted = []
     for col, rules in schema.items():
@@ -205,8 +229,9 @@ def clean_dataset(
     stats["name_rows_affected"] = _normalize_names(out, cleaning)
     stats["email_rows_affected"] = _normalize_emails(out, cleaning)
     stats["invalid_date_actions"] = _handle_invalid_dates(out, cleaning, schema)
-    stats["missing_value_actions"] = _handle_missing_values(out, cleaning, schema)
+    stats["invalid_categorical_actions"] = _normalize_allowed_values(out, schema, cleaning)
     stats["type_conversion_columns"] = _convert_types(out, schema)
+    stats["missing_value_actions"] = _handle_missing_values(out, cleaning, schema)
     stats["rows_dropped_invalid_dates"] = 0  # strategy is flag+impute, not drop
 
     return out, stats
