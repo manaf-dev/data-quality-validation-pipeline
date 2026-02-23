@@ -13,6 +13,50 @@ This project processes a raw customer CSV and produces:
 
 The pipeline is configuration-driven (`config/pipeline_config.yaml`) and built for reproducibility, auditability, and deterministic outputs.
 
+## Repository Structure
+
+```text
+.
+|-- config/
+|   `-- pipeline_config.yaml
+|-- data/
+|   |-- raw/
+|   |-- cleaned/
+|   `-- masked/
+|-- logs/
+|-- reports/
+|-- pipeline/
+|   |-- __init__.py
+|   |-- orchestrator.py
+|   |-- pipeline_execution_report.py
+|   |-- utils.py
+|   |-- cleaning/
+|   |   |-- cleaner.py
+|   |   |-- report_builder.py
+|   |   `-- transformers.py
+|   |-- masking/
+|   |   |-- masker.py
+|   |   |-- report_builder.py
+|   |   `-- transformers.py
+|   |-- pii/
+|   |   |-- detector.py
+|   |   |-- pii_main.py
+|   |   `-- report_builder.py
+|   |-- profiling/
+|   |   |-- analyzers.py
+|   |   |-- common.py
+|   |   |-- issues.py
+|   |   |-- profiler.py
+|   |   `-- report_builder.py
+|   `-- validation/
+|       |-- checks.py
+|       |-- report_builder.py
+|       `-- validator.py
+|-- tests/
+|-- run_pipeline.py
+`-- pyproject.toml
+```
+
 ## Core Features
 
 - Schema-based profiling of raw input data quality
@@ -27,9 +71,9 @@ The pipeline is configuration-driven (`config/pipeline_config.yaml`) and built f
 
 ## Tech Stack
 
-- Python 3.11+ (project currently configured as `>=3.14` in `pyproject.toml`)
+- Python `>=3.14` (from `pyproject.toml`)
 - `pandas` for tabular processing
-- `pandera` for schema and rule validation (`src/pipeline/validator.py`, `src/pipeline/validation/checks.py`)
+- `pandera` for schema and rule validation (`pipeline/validation/validator.py`, `pipeline/validation/checks.py`)
 - `pyyaml` for configuration
 - `pytest` for tests
 
@@ -39,53 +83,78 @@ Pandera was chosen because it is the best fit for this project's architecture an
 - Native fit for `pandas` DataFrames, which are the pipeline's core data structure.
 - Supports declarative, schema-driven checks (types, ranges, patterns, allowed values, uniqueness).
 - Supports lazy validation, so multiple failures are collected in one run for audit-friendly reporting.
-- Integrates cleanly with the existing modular validator design and text-report outputs.
+- Integrates cleanly with the modular validator design and text-report outputs.
 
 Compared to alternatives:
-- Great Expectations is powerful but heavier for this scope and setup.
+- Great Expectations is powerful but currently has compatibility issues in this project's Python 3.14 environment.
 - Pydantic is excellent for object/API payload validation, but less natural for table-wide DataFrame validation.
 
-## Repository Structure
+## Setup
 
-```text
-.
-├── config/
-│   └── pipeline_config.yaml
-├── data/
-│   ├── raw/
-│   ├── cleaned/
-│   └── masked/
-├── logs/
-├── reports/
-├── run_pipeline.py
-├── src/
-│   └── pipeline/
-│       ├── orchestrator.py
-│       ├── utils.py
-│       ├── profiler.py
-│       ├── profiling/
-│       │   ├── analyzers.py
-│       │   ├── common.py
-│       │   ├── issues.py
-│       │   └── report_builder.py
-│       ├── pii_detector.py
-│       ├── pii/
-│       │   ├── detector.py
-│       │   └── report_builder.py
-│       ├── validator.py
-│       ├── validation/
-│       │   ├── checks.py
-│       │   └── report_builder.py
-│       ├── cleaner.py
-│       ├── cleaning/
-│       │   ├── transformers.py
-│       │   └── report_builder.py
-│       ├── masker.py
-│       ├── masking/
-│       │   ├── transformers.py
-│       │   └── report_builder.py
-│       └── pipeline_execution_report.py
-└── tests/
+### 1. Create environment
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
+
+### 2. Install dependencies
+
+Using `uv` (recommended):
+
+```bash
+uv sync
+```
+
+Or with `pip`:
+
+```bash
+pip install -e .
+pip install pytest
+```
+
+## Configuration
+
+`config/pipeline_config.yaml` controls:
+- schema constraints (types, nullability, ranges, allowed values)
+- cleaning strategies (normalization, imputation)
+- masking strategies per column
+- validation failure behavior
+- pipeline stage order
+- pipeline output names
+- logging level and destination
+
+## Input Schema (Expected)
+
+Columns expected in the input CSV:
+- `customer_id`
+- `first_name`
+- `last_name`
+- `email`
+- `phone`
+- `date_of_birth`
+- `address`
+- `income`
+- `account_status`
+- `created_date`
+
+## How to Run
+
+### Standard run
+
+```bash
+python run_pipeline.py
+```
+
+This uses defaults from `pipeline.orchestrator.DataPipeline.run()`:
+- input: `data/raw/customers_raw.csv`
+- reports dir: `reports`
+- output dir: `data/cleaned`
+
+### Dry run (no files written)
+
+```bash
+python run_pipeline.py --dry-run
 ```
 
 ## Pipeline Flow
@@ -102,77 +171,6 @@ The orchestrator runs stages in this order:
 8. `SAVE` (skipped in `--dry-run`)
 
 If revalidation fails and `validation.on_failure.continue_pipeline` is `false`, execution stops with a non-zero exit code.
-
-## Input Schema (Expected)
-
-Columns expected in the input CSV:
-- `customer_id`
-- `first_name`
-- `last_name`
-- `email`
-- `phone`
-- `date_of_birth`
-- `address`
-- `income`
-- `account_status`
-- `created_date`
-
-Validation and masking behavior are controlled by `config/pipeline_config.yaml`.
-
-## Setup
-
-### 1. Create environment
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-```
-
-### 2. Install dependencies
-
-Using `uv` (recommended if available):
-
-```bash
-uv sync
-```
-
-Or with `pip`:
-
-```bash
-pip install -e .
-pip install pytest
-```
-
-## How to Run
-
-### Standard run
-
-```bash
-python run_pipeline.py --input data/raw/customers_raw.csv
-```
-
-### Custom report/output directories
-
-```bash
-python run_pipeline.py \
-  --input data/raw/customers_raw.csv \
-  --reports-dir reports/run_001 \
-  --output-dir data/cleaned/run_001
-```
-
-### Dry run (no files written)
-
-```bash
-python run_pipeline.py --input data/raw/customers_raw.csv --dry-run
-```
-
-### Custom config path
-
-```bash
-python run_pipeline.py \
-  --input data/raw/customers_raw.csv \
-  --config config/pipeline_config.yaml
-```
 
 ## Outputs
 
@@ -191,21 +189,9 @@ python run_pipeline.py \
 - `masked_sample.txt`
 - `pipeline_execution_report.txt`
 
-## Configuration Notes
-
-`config/pipeline_config.yaml` controls:
-- schema constraints (types, nullability, ranges, allowed values)
-- cleaning strategies (normalization, imputation)
-- masking strategies per column
-- validation failure behavior
-- pipeline output names
-- logging level and destination
-
-Keep configuration values explicit and deterministic. Avoid undocumented ad-hoc transformations in code.
-
 ## My Cleaning Strategy
 
-I handle missing values through config-driven imputation so the pipeline behavior stays predictable across runs. For invalid dates in `date_of_birth` and `created_date`, I flag the affected rows (`*_invalid_flag`) and impute them with `[UNKNOWN]` instead of dropping records. I chose this to preserve row-level continuity for downstream processing while still making data quality issues explicit and auditable.
+I handle missing values through config-driven imputation so pipeline behavior stays predictable across runs. For invalid dates in `date_of_birth` and `created_date`, affected rows are flagged and imputed with `[UNKNOWN]` instead of dropping records. This preserves row-level continuity for downstream processing while keeping data quality issues explicit and auditable.
 
 ## Testing
 
@@ -217,7 +203,7 @@ pytest -q
 
 Tests are intentionally data-file independent:
 - `tests/conftest.py` provides a deterministic in-memory `raw_df` fixture.
-- Unit tests do not require `data/raw/customers_raw.csv` to run.
+- Unit tests do not require `data/raw/customers_raw.csv`.
 
 Focus tests on:
 - validation checks (row attribution and column failures)
@@ -230,4 +216,3 @@ Focus tests on:
 - Logs are written to `logs/` with timestamped filenames.
 - Reports are plain text for easy audit and review.
 - Pipeline returns exit code `0` on success, `1` on failure.
-
