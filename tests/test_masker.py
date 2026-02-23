@@ -2,8 +2,8 @@
 
 import pandas as pd
 
-from src.pipeline.cleaner import DataCleaner
-from src.pipeline.masker import PIIMasker
+from pipeline.cleaning.cleaner import DataCleaner
+from pipeline.masking.masker import PIIMasker
 
 
 def test_masker_masks_configured_fields(config, raw_df: pd.DataFrame) -> None:
@@ -34,4 +34,5 @@ def test_masker_generate_report_contains_before_after(config, raw_df: pd.DataFra
 
     assert "BEFORE MASKING" in report
     assert "AFTER MASKING" in report
+    assert "ANALYSIS:" in report
     assert "ANALYSIS:" in report

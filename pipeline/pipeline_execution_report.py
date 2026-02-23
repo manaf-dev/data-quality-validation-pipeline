@@ -5,7 +5,7 @@ from typing import Any, Dict, List
 
 def build_pipeline_execution_report(
     timestamp: str,
-    stage_results: List[Dict[str, Any]],
+    stages_results: List[Dict[str, Any]],
     summary: Dict[str, Any],
 ) -> str:
     """Build the end-to-end pipeline execution report text."""
@@ -16,7 +16,7 @@ def build_pipeline_execution_report(
         "",
     ]
 
-    for index, stage in enumerate(stage_results, start=1):
+    for index, stage in enumerate(stages_results, start=1):
         lines.append(f"Stage {index}: {stage['name']}")
         marker = "✓" if stage.get("success", False) else "✗"
         lines.append(f"{marker} {stage.get('headline', '')}".rstrip())
@@ -35,4 +35,3 @@ def build_pipeline_execution_report(
         ]
     )
     return "\n".join(lines)
-

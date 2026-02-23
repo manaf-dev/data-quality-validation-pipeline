@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from src.pipeline.cleaner import DataCleaner
+from pipeline.cleaning.cleaner import DataCleaner
 
 
 def test_cleaner_applies_expected_transforms(config, raw_df: pd.DataFrame) -> None:
@@ -36,4 +36,5 @@ def test_cleaner_tracks_stats_and_imputations(config, raw_df: pd.DataFrame) -> N
     assert isinstance(stats["missing_value_actions"], dict)
 
     for column in ["first_name", "last_name", "address", "income", "account_status"]:
+        assert cleaned_df[column].isna().sum() == 0
         assert cleaned_df[column].isna().sum() == 0

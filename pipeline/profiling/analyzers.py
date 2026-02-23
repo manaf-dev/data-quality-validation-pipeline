@@ -1,12 +1,11 @@
 """Low-level analyzers for data quality profiling."""
 
-
 import re
 from typing import Any, Dict, List
 
 import pandas as pd
 
-from src.pipeline.profiling.common import (
+from pipeline.profiling.common import (
     calculate_age,
     detect_date_format,
     detect_phone_format,

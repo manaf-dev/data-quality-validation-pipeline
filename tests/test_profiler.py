@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from src.pipeline.profiler import DataProfiler
+from pipeline.profiling.profiler import DataProfiler
 
 
 def test_profiler_returns_expected_sections(config, raw_df: pd.DataFrame) -> None:
@@ -30,4 +30,5 @@ def test_profiler_report_contains_required_headings(config, raw_df: pd.DataFrame
     assert "COMPLETENESS:" in report
     assert "DATA TYPES:" in report
     assert "QUALITY ISSUES:" in report
+    assert "SEVERITY:" in report
     assert "SEVERITY:" in report

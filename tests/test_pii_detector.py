@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from src.pipeline.pii_detector import PIIDetector
+from pipeline.pii.pii_main import PIIDetector
 
 
 def test_pii_detector_finds_expected_pii_columns(config, raw_df: pd.DataFrame) -> None:
@@ -30,4 +30,5 @@ def test_pii_detector_report_sections(config, raw_df: pd.DataFrame) -> None:
     assert "RISK ASSESSMENT:" in report
     assert "DETECTED PII:" in report
     assert "EXPOSURE RISK:" in report
+    assert "MITIGATION:" in report
     assert "MITIGATION:" in report

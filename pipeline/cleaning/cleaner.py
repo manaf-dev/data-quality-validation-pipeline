@@ -5,9 +5,9 @@ from typing import Any, Dict
 
 import pandas as pd
 
-from src.pipeline.cleaning.report_builder import build_cleaning_log
-from src.pipeline.cleaning.transformers import clean_dataset
-from src.pipeline.utils import Config
+from pipeline.cleaning.report_builder import build_cleaning_log
+from pipeline.cleaning.transformers import clean_dataset
+from pipeline.utils import Config
 
 logger = logging.getLogger("pii_pipeline.cleaner")
 

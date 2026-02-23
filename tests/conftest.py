@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from src.pipeline.utils import Config
+from pipeline.utils import Config
 
 
 @pytest.fixture

@@ -14,7 +14,7 @@ from typing import Any, Dict
 
 import pandas as pd
 
-from src.pipeline.profiling.analyzers import (
+from pipeline.profiling.analyzers import (
     analyze_categorical_validity,
     analyze_completeness,
     analyze_data_types,
@@ -22,9 +22,9 @@ from src.pipeline.profiling.analyzers import (
     analyze_invalid_values,
     analyze_uniqueness,
 )
-from src.pipeline.profiling.issues import categorize_severity, compile_issues
-from src.pipeline.profiling.report_builder import build_data_quality_report
-from src.pipeline.utils import Config, get_timestamp
+from pipeline.profiling.issues import categorize_severity, compile_issues
+from pipeline.profiling.report_builder import build_data_quality_report
+from pipeline.utils import Config, get_timestamp
 
 logger = logging.getLogger("pii_pipeline.profiler")
 
@@ -43,6 +43,11 @@ class DataProfiler:
 
         normalized_df = df.copy()
         normalized_df.columns = [str(col).strip() for col in normalized_df.columns]
+        logger.info(
+            "Profiling %d rows × %d columns",
+            len(normalized_df),
+            len(normalized_df.columns),
+        )
 
         results = {
             "row_count": len(normalized_df),
@@ -55,8 +60,6 @@ class DataProfiler:
             "categorical_validity": analyze_categorical_validity(
                 normalized_df, self.schema
             ),
-            "issues": [],
-            "severity": {},
         }
 
         results["issues"] = compile_issues(results, normalized_df)

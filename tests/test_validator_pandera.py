@@ -2,8 +2,8 @@
 
 import pandas as pd
 
-from src.pipeline.cleaner import DataCleaner
-from src.pipeline.validator import DataValidator
+from pipeline.cleaning.cleaner import DataCleaner
+from pipeline.validation.validator import DataValidator
 
 
 def test_raw_validation_populates_failures_by_column(
@@ -78,4 +78,5 @@ def test_validation_report_renders_failure_section(
     assert "VALIDATION RESULTS" in report
     assert "FAILURES BY COLUMN:" in report
     assert "income:" in report
+    assert "- Row" in report
     assert "- Row" in report

@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from src.pipeline.utils import (
+from pipeline.utils import (
     Config,
     get_timestamp,
     load_dataframe,

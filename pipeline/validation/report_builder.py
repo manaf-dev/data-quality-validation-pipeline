@@ -2,7 +2,7 @@
 
 from typing import Any, Dict, List
 
-from src.pipeline.utils import get_timestamp
+from pipeline.utils import get_timestamp
 
 
 def build_validation_report(results: Dict[str, Any]) -> str:

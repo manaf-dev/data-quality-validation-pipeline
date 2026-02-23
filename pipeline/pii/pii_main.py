@@ -14,9 +14,9 @@ from typing import Any, Dict
 
 import pandas as pd
 
-from src.pipeline.pii.detector import run_pii_detection
-from src.pipeline.pii.report_builder import build_pii_detection_report
-from src.pipeline.utils import Config
+from pipeline.pii.detector import run_pii_detection
+from pipeline.pii.report_builder import build_pii_detection_report
+from pipeline.utils import Config
 
 logger = logging.getLogger("pii_pipeline.pii_detector")
 

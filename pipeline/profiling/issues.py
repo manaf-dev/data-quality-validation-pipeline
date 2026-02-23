@@ -1,15 +1,15 @@
 """Issue compilation and severity summarization."""
 
-
-
 from typing import Any, Dict, List
 
 import pandas as pd
 
-from src.pipeline.profiling.common import is_missing
+from pipeline.profiling.common import is_missing
 
 
-def compile_issues(profile_results: Dict[str, Any], df: pd.DataFrame) -> List[Dict[str, Any]]:
+def compile_issues(
+    profile_results: Dict[str, Any], df: pd.DataFrame
+) -> List[Dict[str, Any]]:
     """Convert profiling metrics into issue records for reporting."""
     issues: List[Dict[str, Any]] = []
     row_count = max(len(df), 1)
@@ -134,4 +134,3 @@ def _format_examples_for_formats(formats: Dict[str, Dict[str, Any]]) -> List[str
         if len(examples) >= 3:
             break
     return examples
-
