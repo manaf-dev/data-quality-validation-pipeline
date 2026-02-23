@@ -1,17 +1,22 @@
 VALIDATION RESULTS
 ==================
 
-Generated: 2026-02-20 11:37:05
+Generated: 2026-02-23 12:02:09
 Total rows: 10
-PASS: 6 rows passed all checks
-FAIL: 4 rows failed
+PASS: 3 rows passed all checks
+FAIL: 7 rows failed
 
 FAILURES BY COLUMN:
 -------------------
 created_date:
-- Row 5: ' 01/15/2024' (Invalid date (expected format: %Y-%m-%d))
-- Row 10: ' invalid_date' (Invalid date (expected format: %Y-%m-%d))
+- Row 5: ' 01/15/2024' (Value must be a valid date in %Y-%m-%d format)
+- Row 10: ' invalid_date' (Value must be a valid date in %Y-%m-%d format)
 
 date_of_birth:
-- Row 4: '1975/05/10' (Invalid date (expected format: %Y-%m-%d))
-- Row 6: ' invalid_date' (Invalid date (expected format: %Y-%m-%d))
+- Row 4: '1975/05/10' (Value must be a valid date in %Y-%m-%d format)
+- Row 6: ' invalid_date' (Value must be a valid date in %Y-%m-%d format)
+
+phone:
+- Row 3: '(555) 234-5678' (Value must be in XXX-XXX-XXXX format)
+- Row 8: ' 555.789.0123' (Value must be in XXX-XXX-XXXX format)
+- Row 9: '5557890123' (Value must be in XXX-XXX-XXXX format)

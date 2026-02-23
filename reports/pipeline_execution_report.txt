@@ -1,9 +1,9 @@
 PIPELINE EXECUTION REPORT
 =========================
-Timestamp: 2026-02-20 11:37:04
+Timestamp: 2026-02-23 12:02:09
 
 Stage 1: LOAD
-✓ Loaded .\data\raw\customers_raw.csv
+✓ Loaded data/raw/customers_raw.csv
 - 10 rows, 10 columns
 
 Stage 2: PROFILE
@@ -27,10 +27,11 @@ Stage 5: CLEAN
 - Normalized phone formats (3 rows)
 - Normalized date formats (2 rows)
 - Fixed capitalization (1 rows)
-- Filled missing values (6 rows)
+- Filled missing values (6 fields)
+- Flagged invalid dates (2 rows)
 
 Stage 6: REVALIDATE
-✗ Validation still failing after cleaning
+✓ Passed schema validation after cleaning
 - customer_id: 10/10 unique
 - first_name: 10/10 non-null
 - email: 10/10 valid format
@@ -53,10 +54,11 @@ Stage 8: SAVE
 - reports\pii_detection_report.txt
 - reports\cleaning_log.txt
 - reports\masked_sample.txt
+- reports\pipeline_execution_report.txt
 
 SUMMARY:
 - Input: 10 rows (messy)
 - Output: 10 rows (clean, masked, validated)
-- Quality: FAIL
+- Quality: PASS
 - PII Risk: MITIGATED (all masked)
 Status: SUCCESS ✓

@@ -1,15 +1,11 @@
 VALIDATION RESULTS
 ==================
 
-Generated: 2026-02-20 11:37:05
+Generated: 2026-02-23 12:02:09
 Total rows: 10
-PASS: 8 rows passed all checks
-FAIL: 2 rows failed
+PASS: 10 rows passed all checks
+FAIL: 0 rows failed
 
 FAILURES BY COLUMN:
 -------------------
-created_date:
-- Row 10: '[UNKNOWN]' (Invalid date (expected format: %Y-%m-%d))
-
-date_of_birth:
-- Row 6: '[UNKNOWN]' (Invalid date (expected format: %Y-%m-%d))
+No failures detected.

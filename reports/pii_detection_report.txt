@@ -1,12 +1,12 @@
 PII DETECTION REPORT
 ======================
 
-Generated: 2026-02-20 11:37:05
+Generated: 2026-02-23 12:02:09
 Total rows: 10
 
 RISK ASSESSMENT:
-- HIGH: Names (first_name, last_name), Emails, Phone numbers, Addresses, Dates of birth
-- MEDIUM: Income (financial sensitivity)
+- HIGH: Names, Emails, Phone numbers, Addresses, DOBs
+- MEDIUM: Income
 
 DETECTED PII:
 - Emails found: 10 (100.0%)
